@@ -1,0 +1,3226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Code to Flowchart Studio</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%2360a5fa%27 stroke-width=%272.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Crect x=%273%27 y=%273%27 width=%277%27 height=%275%27 rx=%271.5%27/%3E%3Cpolygon points=%2717 2 22 6 17 10 12 6%27/%3E%3Crect x=%2714%27 y=%2716%27 width=%277%27 height=%275%27 rx=%271.5%27/%3E%3Cpath d=%27M10 5.5h2M17 10v6M6.5 8v10.5H14%27/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --background: #0b1120;
+      --content: #0d1320;
+      --card: #131c2e;
+      --sidebar: #0f172a;
+      --border: #273449;
+      --card-border: #273449;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --code-foreground: #e2e8f0;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --accent: #22d3ee;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #f43f5e;
+      --chart-1: #3b82f6;
+      --chart-2: #06b6d4;
+      color-scheme: dark;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --background: #f8fafc;
+        --content: #f1f5f9;
+        --card: #ffffff;
+        --sidebar: #f8fafc;
+        --border: #cbd5e1;
+        --card-border: #cbd5e1;
+        --foreground: #0f172a;
+        --muted-foreground: #475569;
+        --code-foreground: #0f172a;
+        --primary: #2563eb;
+        --primary-foreground: #ffffff;
+        --accent: #0891b2;
+        --success: #059669;
+        --warning: #d97706;
+        --error: #e11d48;
+        --chart-1: #2563eb;
+        --chart-2: #0891b2;
+        color-scheme: light;
+      }
+    }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+    }
+  </style>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+    .app-shell {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--background);
+      color: var(--foreground);
+    }
+    .editor-surface {
+      position: relative;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 13px;
+      line-height: 21px;
+    }
+    .editor-gutter {
+      width: 44px;
+      min-width: 44px;
+      padding: 12px 8px 40px 4px;
+      text-align: right;
+      user-select: none;
+      overflow: hidden;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted-foreground);
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+    }
+    .editor-gutter-line {
+      height: 21px;
+      line-height: 21px;
+      border-radius: 3px;
+      padding-right: 2px;
+      cursor: pointer;
+    }
+    .editor-gutter-line.active-line {
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .editor-gutter-line.trace-line {
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .editor-stack {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      background: var(--content);
+    }
+    .editor-highlights {
+      position: absolute;
+      inset: 0;
+      padding: 12px 12px 40px 12px;
+      pointer-events: none;
+      overflow: hidden;
+      white-space: pre;
+    }
+    .editor-hl-row {
+      height: 21px;
+      border-radius: 4px;
+      margin: 0 -6px;
+      padding: 0 6px;
+      transition: background-color 0.12s ease;
+    }
+    .editor-hl-row.is-active {
+      background: color-mix(in srgb, var(--primary) 18%, transparent);
+      box-shadow: inset 2px 0 0 var(--primary);
+    }
+    .editor-hl-row.is-trace {
+      background: color-mix(in srgb, var(--success) 20%, transparent);
+      box-shadow: inset 2px 0 0 var(--success);
+    }
+    .editor-textarea {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      padding: 12px 12px 40px 12px;
+      margin: 0;
+      border: 0;
+      outline: none;
+      resize: none;
+      background: transparent;
+      color: var(--code-foreground, var(--foreground));
+      font-family: inherit;
+      font-size: inherit;
+      line-height: inherit;
+      white-space: pre;
+      overflow: auto;
+      tab-size: 2;
+      caret-color: var(--primary);
+    }
+    .canvas-stage {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--content);
+      cursor: default;
+      user-select: none;
+    }
+    .flow-node {
+      cursor: pointer;
+      transition: filter 0.15s ease, opacity 0.15s ease;
+    }
+    .flow-node:hover .node-shape {
+      filter: brightness(1.06);
+      stroke-width: 2.2;
+    }
+    .flow-node.is-selected .node-shape {
+      stroke: var(--primary) !important;
+      stroke-width: 2.6 !important;
+      filter: drop-shadow(0 0 8px color-mix(in srgb, var(--primary) 38%, transparent));
+    }
+    .flow-node.is-trace .node-shape {
+      stroke: var(--success) !important;
+      stroke-width: 2.8 !important;
+      filter: drop-shadow(0 0 10px color-mix(in srgb, var(--success) 45%, transparent));
+    }
+    .flow-node.is-dimmed {
+      opacity: 0.4;
+    }
+    .flow-edge path {
+      transition: stroke 0.15s ease, stroke-width 0.15s ease, opacity 0.15s ease;
+    }
+    .flow-edge.is-trace path {
+      stroke: var(--success) !important;
+      stroke-width: 2.4 !important;
+    }
+    .flow-edge.is-dimmed {
+      opacity: 0.25;
+    }
+    .splitter {
+      width: 6px;
+      cursor: col-resize;
+      background: transparent;
+      position: relative;
+      flex-shrink: 0;
+      transition: background 0.12s ease;
+    }
+    .splitter::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 2px;
+      width: 1px;
+      background: var(--border);
+    }
+    .splitter:hover, .splitter.is-resizing {
+      background: color-mix(in srgb, var(--primary) 18%, transparent);
+    }
+    .splitter:hover::after, .splitter.is-resizing::after {
+      background: var(--primary);
+      width: 2px;
+      left: 2px;
+    }
+    .subtle-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .subtle-scroll::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 99px;
+    }
+    .subtle-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .popover-menu {
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+    }
+    @media (max-width: 767px) {
+      .split-container {
+        flex-direction: column;
+      }
+      .splitter {
+        display: none;
+      }
+      .pane-hidden-mobile {
+        display: none !important;
+      }
+      .editor-pane, .chart-pane {
+        width: 100% !important;
+        height: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[var(--border)] bg-[var(--card)] shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style="background: color-mix(in srgb, var(--primary) 16%, transparent); border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="5" rx="1.5"></rect>
+            <polygon points="17 2 22 6 17 10 12 6"></polygon>
+            <rect x="14" y="16" width="7" height="5" rx="1.5"></rect>
+            <path d="M10 5.5h2"></path>
+            <path d="M17 10v6"></path>
+            <path d="M6.5 8v10.5H14"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm font-semibold tracking-tight leading-tight text-[var(--foreground)] truncate">Code to Flowchart</h1>
+          <p class="text-xs text-[var(--muted-foreground)] leading-tight hidden sm:block">Instant control-flow diagrams with trace &amp; export</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <select id="langSelect" aria-label="Language" class="text-xs rounded-md px-2 py-1.5 bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
+          <option value="auto">Auto-detect</option>
+          <option value="python">Python</option>
+          <option value="js">JS / TS</option>
+          <option value="clike">C / Java / Go / Rust</option>
+        </select>
+
+        <select id="paletteSelect" aria-label="Diagram colors" title="Diagram color style" class="text-xs rounded-md px-2 py-1.5 bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]">
+          <option value="vivid">Colors: Vivid</option>
+          <option value="print">Colors: Print</option>
+          <option value="theme">Colors: Theme</option>
+        </select>
+
+        <button id="groupToggleBtn" type="button" title="Group consecutive simple statements into one box" class="text-xs rounded-md px-2.5 py-1.5 border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--primary)] transition hidden sm:inline-flex items-center gap-1">
+          <span>Compact</span>
+        </button>
+
+        <button id="traceToggleBtn" type="button" title="Step-by-step execution trace" class="text-xs rounded-md px-2.5 py-1.5 border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:border-[var(--success)] transition inline-flex items-center gap-1.5">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          <span>Trace</span>
+        </button>
+
+        <div class="relative">
+          <button id="exportBtn" type="button" class="text-xs font-medium rounded-md px-2.5 py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition inline-flex items-center gap-1">
+            <span>Export</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </button>
+          <div id="exportMenu" class="popover-menu hidden absolute right-0 mt-1.5 w-44 rounded-lg py-1 z-50 text-xs">
+            <button id="expSvgBtn" type="button" class="w-full text-left px-3 py-1.5 hover:bg-[var(--content)] text-[var(--foreground)] flex items-center justify-between">
+              <span>Download SVG</span><span class="text-[var(--muted-foreground)]">Vector</span>
+            </button>
+            <button id="expPngBtn" type="button" class="w-full text-left px-3 py-1.5 hover:bg-[var(--content)] text-[var(--foreground)] flex items-center justify-between">
+              <span>Download PNG</span><span class="text-[var(--muted-foreground)]">2× HD</span>
+            </button>
+            <div class="my-1 border-t border-[var(--border)]"></div>
+            <button id="expMermaidBtn" type="button" class="w-full text-left px-3 py-1.5 hover:bg-[var(--content)] text-[var(--foreground)] flex items-center justify-between">
+              <span>Mermaid Code</span><span class="text-[var(--muted-foreground)]">.mmd</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Mobile Pane Switcher -->
+    <div class="flex md:hidden border-b border-[var(--border)] bg-[var(--sidebar)] text-xs shrink-0">
+      <button id="tabCodeBtn" type="button" class="flex-1 py-2 font-medium border-b-2 border-[var(--primary)] text-[var(--foreground)]">Code Editor</button>
+      <button id="tabChartBtn" type="button" class="flex-1 py-2 font-medium border-b-2 border-transparent text-[var(--muted-foreground)]">Flowchart</button>
+    </div>
+
+    <!-- Main Split Workspace -->
+    <main class="split-container flex flex-1 min-h-0 overflow-hidden">
+      <!-- Code Editor Pane -->
+      <section id="editorPane" class="editor-pane flex flex-col min-w-0 min-h-0 bg-[var(--sidebar)]" style="width: 39%;">
+        <div class="flex items-center justify-between px-3 py-1.5 border-b border-[var(--border)] text-xs shrink-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-medium text-[var(--foreground)]">Input Code</span>
+            <span id="detectedLangBadge" class="px-1.5 py-0.5 rounded text-xs font-mono" style="background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--foreground);">Auto</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="clearBtn" type="button" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">Clear</button>
+            <button id="runBtn" type="button" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:border-[var(--primary)] transition">Generate</button>
+          </div>
+        </div>
+
+        <div class="editor-surface flex flex-1 min-h-0 overflow-hidden">
+          <div id="lineGutter" class="editor-gutter" aria-hidden="true"></div>
+          <div class="editor-stack">
+            <div id="highlightLayer" class="editor-highlights" aria-hidden="true"></div>
+            <textarea id="codeInput" class="editor-textarea subtle-scroll" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Source code input" placeholder="Paste or write Python, JavaScript, TypeScript, C, C++, Java, Go, or Rust code here..."></textarea>
+          </div>
+        </div>
+
+        <footer class="flex items-center justify-between gap-2 px-3 py-1.5 border-t border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] shrink-0">
+          <div class="flex items-center gap-3 overflow-x-auto whitespace-nowrap">
+            <span id="statNodes" class="font-mono tabular-nums">0 nodes</span>
+            <span id="statBranches" class="font-mono tabular-nums">0 branches</span>
+            <span id="statComplexity" class="font-mono tabular-nums" title="Cyclomatic complexity = decisions + 1">M = 1</span>
+          </div>
+          <span id="parseStatus" class="truncate text-[var(--success)] font-medium">Ready</span>
+        </footer>
+      </section>
+
+      <!-- Draggable Resizer -->
+      <div id="resizer" class="splitter" role="separator" aria-orientation="vertical" aria-label="Resize panes"></div>
+
+      <!-- Flowchart Canvas Pane -->
+      <section id="chartPane" class="chart-pane pane-hidden-mobile md:flex flex-col flex-1 min-w-0 min-h-0 relative bg-[var(--content)]">
+        <!-- Function Selector Strip (shown when multiple functions exist) -->
+        <div id="funcStrip" class="hidden flex items-center gap-1.5 px-3 py-1.5 border-b border-[var(--border)] bg-[var(--sidebar)] overflow-x-auto whitespace-nowrap text-xs shrink-0">
+          <span class="text-[var(--muted-foreground)] mr-1">Scope:</span>
+          <div id="funcPills" class="flex items-center gap-1"></div>
+        </div>
+
+        <!-- Trace Controller Bar (shown when Trace mode is active) -->
+        <div id="traceBar" class="hidden flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[var(--border)] bg-[var(--card)] text-xs shrink-0">
+          <div class="flex items-center gap-1.5">
+            <button id="traceResetBtn" type="button" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-[var(--foreground)]">Reset</button>
+            <button id="traceBackBtn" type="button" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-[var(--foreground)]">Prev</button>
+            <button id="traceNextBtn" type="button" class="px-2.5 py-1 rounded font-medium bg-[var(--success)] text-[var(--primary-foreground)] hover:opacity-90">Step Next</button>
+          </div>
+          <div id="traceDecisionBtns" class="hidden items-center gap-1.5"></div>
+          <div id="traceStatusText" class="text-[var(--muted-foreground)] truncate max-w-[260px]">Click Step Next to start</div>
+        </div>
+
+        <!-- Static Auto-Fit SVG Viewport (full resolution on download) -->
+        <div id="canvasStage" class="canvas-stage">
+          <svg id="flowSvg" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="display:block;">
+            <defs id="svgDefs"></defs>
+            <g id="viewportGroup"></g>
+          </svg>
+
+          <!-- Empty State -->
+          <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center pointer-events-none">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center mb-3" style="background: color-mix(in srgb, var(--legend-start-bd, #60a5fa) 16%, transparent); border: 1.5px solid color-mix(in srgb, var(--legend-start-bd, #60a5fa) 40%, transparent);">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--legend-start-bd, #60a5fa)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="5" rx="1.5"></rect>
+                <polygon points="17 2 22 6 17 10 12 6"></polygon>
+                <rect x="14" y="16" width="7" height="5" rx="1.5"></rect>
+                <path d="M10 5.5h2"></path>
+                <path d="M17 10v6"></path>
+                <path d="M6.5 8v10.5H14"></path>
+              </svg>
+            </div>
+            <div class="text-base font-semibold mb-1.5" style="color: var(--empty-title, var(--foreground));">Paste code to visualize</div>
+            <div class="text-xs max-w-sm leading-relaxed" style="color: var(--empty-sub, var(--muted-foreground));">Paste Python, JavaScript/TypeScript, C/C++, Java, Go, or Rust code in the editor to generate a flowchart automatically.</div>
+          </div>
+
+          <!-- Floating Legend -->
+          <div id="legendPanel" class="hidden popover-menu absolute left-3 bottom-12 rounded-lg p-3 text-xs space-y-1.5 z-20 min-w-[190px]">
+            <div class="font-semibold text-[var(--foreground)] pb-1 border-b border-[var(--border)]">Flowchart Legend</div>
+            <div class="flex items-center gap-2"><span class="inline-block w-5 h-3 rounded-full border-2" style="background: var(--legend-start-bg); border-color: var(--legend-start-bd);"></span><span>Start / End</span></div>
+            <div class="flex items-center gap-2"><span class="inline-block w-5 h-3 rounded-sm border-2" style="background: var(--legend-proc-bg); border-color: var(--legend-proc-bd);"></span><span>Process / Statement</span></div>
+            <div class="flex items-center gap-2"><span class="inline-block w-3.5 h-3.5 rotate-45 border-2 mx-0.5" style="background: var(--legend-dec-bg); border-color: var(--legend-dec-bd);"></span><span>Decision / Loop</span></div>
+            <div class="flex items-center gap-2"><span class="inline-block w-5 h-3 border-2 -skew-x-12" style="background: var(--legend-io-bg); border-color: var(--legend-io-bd);"></span><span>Input / Output</span></div>
+            <div class="flex items-center gap-2"><span class="inline-block w-5 h-3 rounded-sm border-2" style="background: var(--legend-ret-bg); border-color: var(--legend-ret-bd);"></span><span>Return</span></div>
+            <div class="flex items-center gap-2"><span class="inline-block w-5 h-3 rounded-sm border-2" style="background: var(--legend-err-bg); border-color: var(--legend-err-bd);"></span><span>Throw / Raise</span></div>
+            <div class="flex items-center gap-2"><span class="inline-block w-5 h-3 rounded-full border-2" style="background: var(--legend-brk-bg); border-color: var(--legend-brk-bd);"></span><span>Break / Continue</span></div>
+            <div class="pt-1 mt-1 border-t border-[var(--border)] flex items-center justify-between gap-2 text-[var(--muted-foreground)]">
+              <span class="flex items-center gap-1"><span class="inline-block w-3 h-0.5 rounded" style="background: var(--legend-yes-edge);"></span>Yes</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-3 h-0.5 rounded" style="background: var(--legend-no-edge);"></span>No</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-3 h-0.5 rounded" style="background: var(--legend-loop-edge);"></span>Loop</span>
+            </div>
+          </div>
+
+          <!-- Floating Node Inspector -->
+          <div id="nodeInspector" class="hidden popover-menu absolute right-3 top-3 rounded-lg p-3 text-xs z-20 w-64 max-w-[calc(100%-24px)]">
+            <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--border)]">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span id="inspKind" class="font-semibold text-[var(--foreground)] capitalize truncate">Process</span>
+                <span id="inspLines" class="font-mono text-[var(--muted-foreground)] shrink-0">L1</span>
+              </div>
+              <button id="inspCloseBtn" type="button" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1" aria-label="Close inspector">×</button>
+            </div>
+            <pre id="inspCode" class="mt-2 p-2 rounded bg-[var(--content)] border border-[var(--border)] font-mono text-xs text-[var(--foreground)] overflow-x-auto whitespace-pre-wrap break-words max-h-36 subtle-scroll"></pre>
+            <div id="inspMeta" class="mt-2 text-[var(--muted-foreground)] flex items-center justify-between"></div>
+          </div>
+
+          <!-- Floating Canvas Controls -->
+          <div class="absolute left-3 bottom-3 flex items-center gap-1 z-20">
+            <button id="legendToggleBtn" type="button" class="popover-menu rounded-md px-2.5 py-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Legend</button>
+          </div>
+
+          <div class="popover-menu absolute right-3 bottom-3 rounded-md px-2.5 py-1 text-xs text-[var(--muted-foreground)] z-20 pointer-events-none">
+            Auto-fit · Full size on download
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mermaid Export Modal -->
+    <div id="mermaidModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0,0,0,0.48);">
+      <div class="popover-menu rounded-xl w-full max-w-xl flex flex-col max-h-[85vh] overflow-hidden">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
+          <div>
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">Mermaid Flowchart Syntax</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Paste into GitHub, Notion, Obsidian, or Mermaid Live</p>
+          </div>
+          <button id="mermaidCloseBtn" type="button" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] text-lg leading-none px-1.5" aria-label="Close modal">×</button>
+        </div>
+        <div class="p-4 flex-1 min-h-0 overflow-auto subtle-scroll">
+          <pre id="mermaidOutput" class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] font-mono text-xs text-[var(--foreground)] overflow-x-auto whitespace-pre"></pre>
+        </div>
+        <div class="flex items-center justify-end gap-2 px-4 py-3 border-t border-[var(--border)]">
+          <button id="mermaidCopyBtn" type="button" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">Copy to Clipboard</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subtle Toast -->
+    <div id="toast" class="hidden fixed bottom-14 left-1/2 -translate-x-1/2 z-50 popover-menu px-3 py-1.5 rounded-full text-xs text-[var(--foreground)] font-medium pointer-events-none"></div>
+  </div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    // =========================================================================
+    // 1. LANGUAGE DETECTION & STATEMENT CLASSIFICATION
+    // =========================================================================
+    function detectLanguage(code) {
+      let py = 0, js = 0, clike = 0;
+      if (/^\s*(async\s+)?def\s+\w+\s*\(/m.test(code)) py += 5;
+      if (/^\s*elif\s+.*:/m.test(code)) py += 5;
+      if (/^\s*except\b.*:/m.test(code)) py += 5;
+      if (/^\s*if\s+.+:\s*$/m.test(code)) py += 3;
+      if (/^\s*for\s+\w+\s+in\s+.+:\s*$/m.test(code)) py += 4;
+      if (/^\s*while\s+.+:\s*$/m.test(code)) py += 3;
+      if (/^\s*#(?!!|include|define|pragma)/m.test(code)) py += 2;
+      if (/\bprint\s*\(/.test(code)) py += 2;
+      if (/\binput\s*\(/.test(code)) py += 2;
+      if (/\b(True|False|None)\b/.test(code)) py += 3;
+
+      if (/\bfunction\s+\w*\s*\(/.test(code)) js += 5;
+      if (/\b(const|let|var)\s+\w+/.test(code)) js += 4;
+      if (/console\.(log|warn|error|info)\s*\(/.test(code)) js += 4;
+      if (/=>/.test(code)) js += 3;
+      if (/===|!==/.test(code)) js += 3;
+      if (/\bexport\s+(default\s+)?/.test(code)) js += 2;
+
+      if (/#include\s*</.test(code)) clike += 6;
+      if (/\b(int|void|double|float|char|bool)\s+\w+\s*\(/.test(code)) clike += 5;
+      if (/\bpublic\s+(static\s+)?(void|class|\w+)/.test(code)) clike += 5;
+      if (/\bfunc\s+\w+\s*\(/.test(code)) clike += 5;
+      if (/\bfn\s+\w+\s*\(/.test(code)) clike += 5;
+      if (/\b(printf|scanf|cout|cin|System\.out|fmt\.Print|println!)\b/.test(code)) clike += 4;
+      if (/\bmatch\s+.+\{/.test(code)) clike += 3;
+      if (/[{}]/.test(code) && py > 0) py -= 3;
+
+      if (py >= js && py >= clike && py > 0) return "python";
+      if (clike > js && clike > 0) return "clike";
+      if (js > 0) return "js";
+      return code.includes("{") ? "js" : "python";
+    }
+
+    function langDisplayName(lang) {
+      if (lang === "python") return "Python";
+      if (lang === "js") return "JS / TS";
+      return "C / Java / Go / Rust";
+    }
+
+    const IO_REGEX = /\b(print|println|printf|scanf|sprintf|input|prompt|alert|confirm|readline|console\.(log|info|warn|error|debug)|System\.out\.(print|println|printf)|fmt\.(Print|Println|Printf|Scan|Scanln)|std::(cout|cin)|cout\s*<<|cin\s*>>|println!|eprintln!|print!|res\.send|res\.json)\b/;
+
+    function classifySimpleStmt(text) {
+      const t = text.trim().replace(/;+\s*$/, "").trim();
+      if (!t) return null;
+      if (/^pass$/.test(t)) return null;
+      if (/^break\b/.test(t)) return { type: "break", text: t };
+      if (/^continue\b/.test(t)) return { type: "continue", text: t };
+      if (/^return\b/.test(t)) return { type: "return", text: t };
+      if (/^(throw|raise)\b/.test(t)) return { type: "throw", text: t };
+      if (IO_REGEX.test(t)) return { type: "io", text: t };
+      return { type: "process", text: t };
+    }
+
+    function cleanCondition(text) {
+      let s = text.trim();
+      if (s.startsWith("(") && findMatchingParen(s, 0) === s.length - 1) {
+        s = s.slice(1, -1).trim();
+      }
+      return s;
+    }
+
+    function findMatchingParen(str, openIdx) {
+      let depth = 0;
+      let quote = null;
+      for (let i = openIdx; i < str.length; i++) {
+        const ch = str[i];
+        if (quote) {
+          if (ch === "\\") { i++; continue; }
+          if (ch === quote) quote = null;
+          continue;
+        }
+        if (ch === '"' || ch === "'" || ch === "`") { quote = ch; continue; }
+        if (ch === "(") depth++;
+        else if (ch === ")") {
+          depth--;
+          if (depth === 0) return i;
+        }
+      }
+      return -1;
+    }
+
+    // =========================================================================
+    // 3. PYTHON PARSER (indentation-aware, preserves exact line numbers)
+    // =========================================================================
+    function parsePython(source) {
+      const rawLines = source.replace(/\r\n/g, "\n").split("\n");
+      const logical = [];
+      let inTriple = null;
+
+      function stripPyComment(line) {
+        let quote = null;
+        let out = "";
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (quote) {
+            out += ch;
+            if (ch === "\\") { if (i + 1 < line.length) out += line[++i]; continue; }
+            if (ch === quote) quote = null;
+          } else {
+            if (ch === "#") break;
+            if (ch === '"' || ch === "'") quote = ch;
+            out += ch;
+          }
+        }
+        return out;
+      }
+
+      function bracketDelta(line) {
+        let d = 0, q = null;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (q) {
+            if (ch === "\\") { i++; continue; }
+            if (ch === q) q = null;
+          } else {
+            if (ch === '"' || ch === "'") q = ch;
+            else if (ch === "(" || ch === "[" || ch === "{") d++;
+            else if (ch === ")" || ch === "]" || ch === "}") d--;
+          }
+        }
+        return d;
+      }
+
+      let pending = null;
+      let depth = 0;
+
+      for (let i = 0; i < rawLines.length; i++) {
+        const lineNo = i + 1;
+        let raw = rawLines[i];
+
+        if (inTriple) {
+          const endIdx = raw.indexOf(inTriple);
+          if (endIdx !== -1) {
+            inTriple = null;
+            raw = raw.slice(endIdx + 3);
+          } else {
+            continue;
+          }
+        }
+
+        const trimmed = raw.trim();
+        if (trimmed.startsWith('"""') || trimmed.startsWith("'''")) {
+          const q = trimmed.slice(0, 3);
+          const rest = trimmed.slice(3);
+          if (rest.indexOf(q) === -1) inTriple = q;
+          continue;
+        }
+
+        const noComment = stripPyComment(raw);
+        if (!noComment.trim()) continue;
+
+        const indent = noComment.match(/^\s*/)[0].replace(/\t/g, "    ").length;
+        const clean = noComment.trim();
+
+        if (!pending) {
+          pending = { indent, text: clean, startLine: lineNo, endLine: lineNo };
+          depth = bracketDelta(clean);
+        } else {
+          pending.text += " " + clean;
+          pending.endLine = lineNo;
+          depth += bracketDelta(clean);
+        }
+
+        const cont = pending.text.endsWith("\\");
+        if (cont) {
+          pending.text = pending.text.slice(0, -1).trimEnd();
+          continue;
+        }
+        if (depth <= 0) {
+          logical.push(pending);
+          pending = null;
+          depth = 0;
+        }
+      }
+      if (pending) logical.push(pending);
+
+      // Build AST via indentation stack
+      const root = { type: "program", name: "Program", params: "", body: [], startLine: 1, endLine: rawLines.length };
+      const stack = [{ indent: -1, list: root.body, owner: root }];
+
+      function lastIn(list) {
+        return list.length > 0 ? list[list.length - 1] : null;
+      }
+
+      for (let i = 0; i < logical.length; i++) {
+        const item = logical[i];
+        let text = item.text.trim();
+
+        while (stack.length > 1 && item.indent <= stack[stack.length - 1].indent) {
+          stack.pop();
+        }
+        const cur = stack[stack.length - 1];
+
+        // Check compound header ending with ":" (or single-line "if x: return y")
+        const colonSplit = splitPyHeader(text);
+
+        if (colonSplit) {
+          const header = colonSplit.header.trim();
+          const inlineBody = colonSplit.inline.trim();
+          const pushHeader = (node, targetList) => {
+            if (inlineBody) {
+              const s = classifySimpleStmt(inlineBody);
+              if (s) {
+                targetList.push({ ...s, startLine: item.startLine, endLine: item.endLine });
+              }
+            } else {
+              stack.push({ indent: item.indent, list: targetList, owner: node });
+            }
+          };
+
+          let m;
+          if ((m = header.match(/^(?:async\s+)?def\s+(\w+)\s*\(([\s\S]*)\)(?:\s*->.*)?$/))) {
+            const fn = { type: "function", name: m[1], params: m[2].trim(), body: [], startLine: item.startLine, endLine: item.endLine };
+            cur.list.push(fn);
+            pushHeader(fn, fn.body);
+            continue;
+          }
+          if ((m = header.match(/^class\s+(\w+)(?:\s*\(.*\))?$/))) {
+            const cls = { type: "function", name: `class ${m[1]}`, params: "", body: [], startLine: item.startLine, endLine: item.endLine };
+            cur.list.push(cls);
+            pushHeader(cls, cls.body);
+            continue;
+          }
+          if ((m = header.match(/^if\s+([\s\S]+)$/))) {
+            const node = {
+              type: "if",
+              branches: [{ cond: m[1].trim(), body: [], startLine: item.startLine, endLine: item.endLine }],
+              elseBody: null,
+              startLine: item.startLine,
+              endLine: item.endLine
+            };
+            cur.list.push(node);
+            pushHeader(node, node.branches[0].body);
+            continue;
+          }
+          if ((m = header.match(/^elif\s+([\s\S]+)$/))) {
+            const prev = lastIn(cur.list);
+            if (prev && prev.type === "if") {
+              const br = { cond: m[1].trim(), body: [], startLine: item.startLine, endLine: item.endLine };
+              prev.branches.push(br);
+              pushHeader(prev, br.body);
+              continue;
+            }
+          }
+          if (/^else$/.test(header)) {
+            const prev = lastIn(cur.list);
+            if (prev && prev.type === "if") {
+              prev.elseBody = [];
+              pushHeader(prev, prev.elseBody);
+              continue;
+            }
+            if (prev && prev.type === "try") {
+              // Python try..else appends conceptually to try success path
+              prev.elseBody = [];
+              pushHeader(prev, prev.elseBody);
+              continue;
+            }
+          }
+          if ((m = header.match(/^(?:async\s+)?for\s+([\s\S]+)$/))) {
+            const node = { type: "loop", kind: "for", cond: `for ${m[1].trim()}`, body: [], startLine: item.startLine, endLine: item.endLine };
+            cur.list.push(node);
+            pushHeader(node, node.body);
+            continue;
+          }
+          if ((m = header.match(/^while\s+([\s\S]+)$/))) {
+            const node = { type: "loop", kind: "while", cond: m[1].trim(), body: [], startLine: item.startLine, endLine: item.endLine };
+            cur.list.push(node);
+            pushHeader(node, node.body);
+            continue;
+          }
+          if (/^try$/.test(header)) {
+            const node = { type: "try", tryBody: [], catches: [], finallyBody: null, startLine: item.startLine, endLine: item.endLine };
+            cur.list.push(node);
+            pushHeader(node, node.tryBody);
+            continue;
+          }
+          if ((m = header.match(/^except(?:\s+([\s\S]+))?$/))) {
+            const prev = lastIn(cur.list);
+            if (prev && prev.type === "try") {
+              const c = { label: m[1] ? `except ${m[1].trim()}` : "except", body: [], startLine: item.startLine, endLine: item.endLine };
+              prev.catches.push(c);
+              pushHeader(prev, c.body);
+              continue;
+            }
+          }
+          if (/^finally$/.test(header)) {
+            const prev = lastIn(cur.list);
+            if (prev && prev.type === "try") {
+              prev.finallyBody = [];
+              pushHeader(prev, prev.finallyBody);
+              continue;
+            }
+          }
+          if ((m = header.match(/^match\s+([\s\S]+)$/))) {
+            const node = { type: "switch", expr: m[1].trim(), cases: [], defaultBody: null, startLine: item.startLine, endLine: item.endLine };
+            cur.list.push(node);
+            stack.push({ indent: item.indent, list: [], owner: node, isSwitch: true });
+            continue;
+          }
+          if ((m = header.match(/^case\s+([\s\S]+)$/)) && cur.owner && cur.owner.type === "switch") {
+            const label = m[1].trim();
+            if (label === "_") {
+              cur.owner.defaultBody = [];
+              pushHeader(cur.owner, cur.owner.defaultBody);
+            } else {
+              const cs = { label, body: [], startLine: item.startLine, endLine: item.endLine };
+              cur.owner.cases.push(cs);
+              pushHeader(cur.owner, cs.body);
+            }
+            continue;
+          }
+          if ((m = header.match(/^(?:async\s+)?with\s+([\s\S]+)$/))) {
+            const node = { type: "process", text: `with ${m[1].trim()}`, body: null, startLine: item.startLine, endLine: item.endLine };
+            cur.list.push(node);
+            // Flatten 'with' children into the same flow list
+            stack.push({ indent: item.indent, list: cur.list, owner: node });
+            continue;
+          }
+        }
+
+        const stmt = classifySimpleStmt(text);
+        if (stmt) {
+          cur.list.push({ ...stmt, startLine: item.startLine, endLine: item.endLine });
+        }
+      }
+
+      return root;
+    }
+
+    function splitPyHeader(text) {
+      if (!/^(async\s+def|def|class|if|elif|else|for|async\s+for|while|try|except|finally|match|case|with|async\s+with)\b/.test(text)) {
+        return null;
+      }
+      let p = 0, b = 0, c = 0, q = null;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (q) {
+          if (ch === "\\") { i++; continue; }
+          if (ch === q) q = null;
+          continue;
+        }
+        if (ch === '"' || ch === "'") { q = ch; continue; }
+        if (ch === "(") p++;
+        else if (ch === ")") p--;
+        else if (ch === "[") b++;
+        else if (ch === "]") b--;
+        else if (ch === "{") c++;
+        else if (ch === "}") c--;
+        else if (ch === ":" && p === 0 && b === 0 && c === 0) {
+          return { header: text.slice(0, i), inline: text.slice(i + 1) };
+        }
+      }
+      return null;
+    }
+
+    // =========================================================================
+    // 4. BRACE-LANGUAGE PARSER (JS / TS / C / C++ / Java / C# / Go / Rust)
+    // =========================================================================
+    function stripCommentsPreserveLines(source) {
+      let out = "";
+      let i = 0;
+      const n = source.length;
+      while (i < n) {
+        const ch = source[i];
+        const next = source[i + 1];
+        if (ch === '"' || ch === "'" || ch === "`") {
+          const q = ch;
+          out += ch;
+          i++;
+          while (i < n) {
+            const c = source[i];
+            out += c;
+            if (c === "\\" && i + 1 < n) {
+              out += source[++i];
+            } else if (c === q) {
+              i++;
+              break;
+            }
+            i++;
+          }
+          continue;
+        }
+        if (ch === "/" && next === "/") {
+          while (i < n && source[i] !== "\n") i++;
+          continue;
+        }
+        if (ch === "/" && next === "*") {
+          i += 2;
+          while (i < n) {
+            if (source[i] === "\n") out += "\n";
+            if (source[i] === "*" && source[i + 1] === "/") { i += 2; break; }
+            i++;
+          }
+          continue;
+        }
+        out += ch;
+        i++;
+      }
+      return out;
+    }
+
+    function parseBraceLanguage(source) {
+      const cleaned = stripCommentsPreserveLines(source.replace(/\r\n/g, "\n"));
+      const len = cleaned.length;
+      let pos = 0;
+      let line = 1;
+
+      function advance(count = 1) {
+        for (let k = 0; k < count && pos < len; k++) {
+          if (cleaned[pos] === "\n") line++;
+          pos++;
+        }
+      }
+
+      function skipWS() {
+        while (pos < len && /\s/.test(cleaned[pos])) advance();
+      }
+
+      function skipString() {
+        const q = cleaned[pos];
+        advance();
+        while (pos < len) {
+          if (cleaned[pos] === "\\") { advance(2); continue; }
+          if (cleaned[pos] === q) { advance(); break; }
+          advance();
+        }
+      }
+
+      function readParenGroup() {
+        skipWS();
+        if (cleaned[pos] !== "(") return null;
+        const start = pos;
+        let depth = 0;
+        while (pos < len) {
+          const ch = cleaned[pos];
+          if (ch === '"' || ch === "'" || ch === "`") { skipString(); continue; }
+          if (ch === "(") depth++;
+          else if (ch === ")") {
+            depth--;
+            advance();
+            if (depth === 0) return cleaned.slice(start + 1, pos - 1).trim();
+            continue;
+          }
+          advance();
+        }
+        return cleaned.slice(start + 1).trim();
+      }
+
+      function readWord() {
+        skipWS();
+        const m = cleaned.slice(pos).match(/^[A-Za-z_$][\w$]*/);
+        if (!m) return "";
+        return m[0];
+      }
+
+      function readUntilBraceOrNewline() {
+        const start = pos;
+        let p = 0, b = 0;
+        while (pos < len) {
+          const ch = cleaned[pos];
+          if (ch === '"' || ch === "'" || ch === "`") { skipString(); continue; }
+          if (ch === "(") p++;
+          else if (ch === ")") p--;
+          else if (ch === "[") b++;
+          else if (ch === "]") b--;
+          else if (p === 0 && b === 0 && (ch === "{" || ch === ";" || ch === "\n")) {
+            return cleaned.slice(start, pos).trim();
+          }
+          advance();
+        }
+        return cleaned.slice(start, pos).trim();
+      }
+
+      function readSimpleStmt() {
+        const startLine = line;
+        const start = pos;
+        let p = 0, b = 0, c = 0;
+        while (pos < len) {
+          const ch = cleaned[pos];
+          if (ch === '"' || ch === "'" || ch === "`") { skipString(); continue; }
+          if (ch === "(") p++;
+          else if (ch === ")") p = Math.max(0, p - 1);
+          else if (ch === "[") b++;
+          else if (ch === "]") b = Math.max(0, b - 1);
+          else if (ch === "{") c++;
+          else if (ch === "}") {
+            if (c === 0 && p === 0 && b === 0) break;
+            c--;
+          } else if (ch === ";" && p === 0 && b === 0 && c === 0) {
+            const text = cleaned.slice(start, pos).trim();
+            advance();
+            return { text, startLine, endLine: line };
+          } else if (ch === "\n" && p === 0 && b === 0 && c === 0) {
+            const soFar = cleaned.slice(start, pos).trim();
+            if (soFar && !/[+\-*/%=&|.,:?]$/.test(soFar)) {
+              advance();
+              return { text: soFar, startLine, endLine: startLine };
+            }
+          }
+          advance();
+        }
+        const text = cleaned.slice(start, pos).trim();
+        return { text, startLine, endLine: line };
+      }
+
+      function parseBlockOrStmt() {
+        skipWS();
+        if (pos >= len) return [];
+        if (cleaned[pos] === "{") {
+          advance();
+          const stmts = parseStmtList(true);
+          skipWS();
+          if (cleaned[pos] === "}") advance();
+          return stmts;
+        }
+        const one = parseSingleStmt();
+        return one ? [one] : [];
+      }
+
+      function tryParseFunctionHeader() {
+        const savePos = pos, saveLine = line;
+        const look = cleaned.slice(pos, pos + 220);
+
+        // Skip preprocessor directives like #include
+        if (look.startsWith("#")) return null;
+
+        // JS/TS: [export] [default] [async] function name(params) [: ret] {
+        let m = look.match(/^(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*(\w*)\s*\(/);
+        if (m) {
+          advance(m[0].length - 1);
+          const params = readParenGroup() || "";
+          readUntilBraceOrNewline();
+          skipWS();
+          if (cleaned[pos] === "{") {
+            const body = parseBlockOrStmt();
+            return { type: "function", name: m[1] || "anonymous", params, body, startLine: saveLine, endLine: line };
+          }
+          pos = savePos; line = saveLine; return null;
+        }
+
+        // Go: func [(recv)] name(params) ... {
+        m = look.match(/^func\s+(?:\([^)]*\)\s+)?(\w+)\s*\(/);
+        if (m) {
+          advance(m[0].length - 1);
+          const params = readParenGroup() || "";
+          readUntilBraceOrNewline();
+          skipWS();
+          if (cleaned[pos] === "{") {
+            const body = parseBlockOrStmt();
+            return { type: "function", name: m[1], params, body, startLine: saveLine, endLine: line };
+          }
+          pos = savePos; line = saveLine; return null;
+        }
+
+        // Rust: [pub] [async] fn name(params) ... {
+        m = look.match(/^(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+(\w+)\s*(?:<[^>]*>)?\s*\(/);
+        if (m) {
+          advance(m[0].length - 1);
+          const params = readParenGroup() || "";
+          readUntilBraceOrNewline();
+          skipWS();
+          if (cleaned[pos] === "{") {
+            const body = parseBlockOrStmt();
+            return { type: "function", name: m[1], params, body, startLine: saveLine, endLine: line };
+          }
+          pos = savePos; line = saveLine; return null;
+        }
+
+        // JS Arrow function: [export] const|let|var name = [async] (params) => {
+        m = look.match(/^(?:export\s+)?(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?\(/);
+        if (m) {
+          advance(m[0].length - 1);
+          const params = readParenGroup() || "";
+          skipWS();
+          if (cleaned.slice(pos, pos + 2) === "=>") {
+            advance(2);
+            skipWS();
+            if (cleaned[pos] === "{") {
+              const body = parseBlockOrStmt();
+              return { type: "function", name: m[1], params, body, startLine: saveLine, endLine: line };
+            }
+          }
+          pos = savePos; line = saveLine; return null;
+        }
+
+        // C / C++ / Java / C# method/function: [modifiers] returnType name(params) {
+        m = look.match(/^(?:(?:public|private|protected|static|final|inline|virtual|override|async|unsigned|const)\s+)*[\w:<>\[\]*&]+\s+(\w+)\s*\(/);
+        if (m && !/^(if|for|while|switch|catch|return|new|else|sizeof|typeof)$/.test(m[1])) {
+          advance(m[0].length - 1);
+          const params = readParenGroup() || "";
+          readUntilBraceOrNewline();
+          skipWS();
+          if (cleaned[pos] === "{") {
+            const body = parseBlockOrStmt();
+            return { type: "function", name: m[1], params, body, startLine: saveLine, endLine: line };
+          }
+          pos = savePos; line = saveLine; return null;
+        }
+
+        return null;
+      }
+
+      function parseSwitchBody(startLine, expr) {
+        const node = { type: "switch", expr, cases: [], defaultBody: null, startLine, endLine: startLine };
+        skipWS();
+        if (cleaned[pos] !== "{") return node;
+        advance(); // '{'
+
+        while (pos < len) {
+          skipWS();
+          if (pos >= len || cleaned[pos] === "}") {
+            if (cleaned[pos] === "}") advance();
+            break;
+          }
+          const w = readWord();
+          if (w === "case" || w === "default") {
+            const cLine = line;
+            advance(w.length);
+            const labelStart = pos;
+            while (pos < len && cleaned[pos] !== ":") advance();
+            const label = w === "default" ? "default" : cleaned.slice(labelStart, pos).trim();
+            if (cleaned[pos] === ":") advance();
+
+            const body = [];
+            while (pos < len) {
+              skipWS();
+              if (pos >= len || cleaned[pos] === "}") break;
+              const nextW = readWord();
+              if (nextW === "case" || nextW === "default") break;
+              const st = parseSingleStmt();
+              if (st) {
+                if (st.type === "break") break; // end of case block
+                body.push(st);
+              } else {
+                advance();
+              }
+            }
+            if (w === "default") node.defaultBody = body;
+            else node.cases.push({ label, body, startLine: cLine, endLine: line });
+          } else {
+            const st = parseSingleStmt();
+            if (!st) advance();
+          }
+        }
+        node.endLine = line;
+        return node;
+      }
+
+      function parseSingleStmt() {
+        skipWS();
+        if (pos >= len || cleaned[pos] === "}") return null;
+        if (cleaned[pos] === ";") { advance(); return null; }
+
+        const startLine = line;
+
+        // Preprocessor / package / import skips
+        if (cleaned[pos] === "#") {
+          while (pos < len && cleaned[pos] !== "\n") advance();
+          return null;
+        }
+
+        // Check function definition first
+        const fn = tryParseFunctionHeader();
+        if (fn) return fn;
+
+        const word = readWord();
+
+        // Class wrapper: unwrap its methods into program body for easy visualization
+        if (/^(export\s+)?class\b/.test(cleaned.slice(pos, pos + 20))) {
+          const h = readUntilBraceOrNewline();
+          skipWS();
+          if (cleaned[pos] === "{") {
+            const body = parseBlockOrStmt();
+            return { type: "function", name: h.trim(), params: "", body, startLine, endLine: line };
+          }
+        }
+
+        if (word === "if") {
+          advance(2);
+          skipWS();
+          const cond = cleaned[pos] === "(" ? readParenGroup() : readUntilBraceOrNewline();
+          const thenBody = parseBlockOrStmt();
+          const node = {
+            type: "if",
+            branches: [{ cond: cleanCondition(cond || "condition"), body: thenBody, startLine, endLine: line }],
+            elseBody: null,
+            startLine,
+            endLine: line
+          };
+
+          while (true) {
+            skipWS();
+            if (readWord() !== "else") break;
+            const eLine = line;
+            advance(4);
+            skipWS();
+            if (readWord() === "if") {
+              advance(2);
+              skipWS();
+              const eCond = cleaned[pos] === "(" ? readParenGroup() : readUntilBraceOrNewline();
+              const eBody = parseBlockOrStmt();
+              node.branches.push({ cond: cleanCondition(eCond || "condition"), body: eBody, startLine: eLine, endLine: line });
+            } else {
+              node.elseBody = parseBlockOrStmt();
+              break;
+            }
+          }
+          node.endLine = line;
+          return node;
+        }
+
+        if (word === "while") {
+          advance(5);
+          skipWS();
+          const cond = cleaned[pos] === "(" ? readParenGroup() : readUntilBraceOrNewline();
+          const body = parseBlockOrStmt();
+          return { type: "loop", kind: "while", cond: cleanCondition(cond || "condition"), body, startLine, endLine: line };
+        }
+
+        if (word === "loop") {
+          advance(4);
+          const body = parseBlockOrStmt();
+          return { type: "loop", kind: "while", cond: "true", body, startLine, endLine: line };
+        }
+
+        if (word === "for") {
+          advance(3);
+          skipWS();
+          const header = cleaned[pos] === "(" ? readParenGroup() : readUntilBraceOrNewline();
+          const body = parseBlockOrStmt();
+          let label = `for ${cleanCondition(header || "")}`;
+          if (header && header.includes(";")) {
+            const parts = header.split(";").map(s => s.trim());
+            label = parts[1] ? `for: ${parts[1]}` : `for ${header}`;
+          }
+          return { type: "loop", kind: "for", cond: label.trim(), body, startLine, endLine: line };
+        }
+
+        if (word === "do") {
+          advance(2);
+          const body = parseBlockOrStmt();
+          skipWS();
+          let cond = "condition";
+          if (readWord() === "while") {
+            advance(5);
+            skipWS();
+            if (cleaned[pos] === "(") cond = cleanCondition(readParenGroup() || "condition");
+          }
+          skipWS();
+          if (cleaned[pos] === ";") advance();
+          return { type: "dowhile", cond, body, startLine, endLine: line };
+        }
+
+        if (word === "switch") {
+          advance(6);
+          skipWS();
+          const expr = cleaned[pos] === "(" ? readParenGroup() : readUntilBraceOrNewline();
+          return parseSwitchBody(startLine, cleanCondition(expr || "value"));
+        }
+
+        if (word === "try") {
+          advance(3);
+          const tryBody = parseBlockOrStmt();
+          const node = { type: "try", tryBody, catches: [], finallyBody: null, startLine, endLine: line };
+          while (true) {
+            skipWS();
+            const nw = readWord();
+            if (nw === "catch") {
+              const cLine = line;
+              advance(5);
+              skipWS();
+              const param = cleaned[pos] === "(" ? readParenGroup() : "";
+              const cBody = parseBlockOrStmt();
+              node.catches.push({ label: param ? `catch (${param})` : "catch", body: cBody, startLine: cLine, endLine: line });
+            } else if (nw === "finally") {
+              advance(7);
+              node.finallyBody = parseBlockOrStmt();
+              break;
+            } else {
+              break;
+            }
+          }
+          node.endLine = line;
+          return node;
+        }
+
+        if (cleaned[pos] === "{") {
+          const stmts = parseBlockOrStmt();
+          return stmts.length ? { type: "group", body: stmts, startLine, endLine: line } : null;
+        }
+
+        const before = pos;
+        const stmt = readSimpleStmt();
+        if (pos === before) { advance(); return null; }
+        const cls = classifySimpleStmt(stmt.text);
+        if (!cls) return null;
+        return { ...cls, startLine: stmt.startLine, endLine: stmt.endLine };
+      }
+
+      function parseStmtList(stopAtBrace) {
+        const list = [];
+        let guard = 0;
+        while (pos < len && guard++ < 5000) {
+          skipWS();
+          if (pos >= len) break;
+          if (stopAtBrace && cleaned[pos] === "}") break;
+          const prev = pos;
+          const s = parseSingleStmt();
+          if (s) {
+            if (s.type === "group") list.push(...s.body);
+            else list.push(s);
+          } else if (pos === prev) {
+            advance();
+          }
+        }
+        return list;
+      }
+
+      const body = parseStmtList(false);
+      return { type: "program", name: "Program", params: "", body, startLine: 1, endLine: cleaned.split("\n").length };
+    }
+
+    // Optional grouping of consecutive simple process statements
+    function compactAstBody(body) {
+      if (!Array.isArray(body)) return body;
+      const out = [];
+      for (const node of body) {
+        const clone = { ...node };
+        if (clone.body) clone.body = compactAstBody(clone.body);
+        if (clone.branches) clone.branches = clone.branches.map(b => ({ ...b, body: compactAstBody(b.body) }));
+        if (clone.elseBody) clone.elseBody = compactAstBody(clone.elseBody);
+        if (clone.tryBody) clone.tryBody = compactAstBody(clone.tryBody);
+        if (clone.catches) clone.catches = clone.catches.map(c => ({ ...c, body: compactAstBody(c.body) }));
+        if (clone.finallyBody) clone.finallyBody = compactAstBody(clone.finallyBody);
+        if (clone.cases) clone.cases = clone.cases.map(c => ({ ...c, body: compactAstBody(c.body) }));
+        if (clone.defaultBody) clone.defaultBody = compactAstBody(clone.defaultBody);
+
+        const prev = out[out.length - 1];
+        if (
+          clone.type === "process" &&
+          prev &&
+          prev.type === "process" &&
+          prev.text.split("\n").length < 4 &&
+          clone.text.length < 44 &&
+          prev.text.length < 100
+        ) {
+          prev.text = prev.text + "\n" + clone.text;
+          prev.endLine = clone.endLine;
+        } else {
+          out.push(clone);
+        }
+      }
+      return out;
+    }
+
+    // =========================================================================
+    // 5. RECURSIVE STRUCTURED LAYOUT ENGINE (Guaranteed overlap-free!)
+    // =========================================================================
+    const FONT_SIZE = 12;
+    const LINE_H = 16;
+    const GAP_Y = 34;
+    const CHANNEL_STEP = 26;
+
+    function wrapText(text, maxChars, maxLines = 4) {
+      const result = [];
+      const rawLines = String(text || "").split("\n");
+      for (const raw of rawLines) {
+        let s = raw.trim();
+        while (s.length > maxChars && result.length < maxLines) {
+          let cut = s.lastIndexOf(" ", maxChars);
+          if (cut < Math.floor(maxChars * 0.45)) cut = maxChars;
+          result.push(s.slice(0, cut).trim());
+          s = s.slice(cut).trim();
+        }
+        if (s && result.length < maxLines) result.push(s);
+        if (result.length >= maxLines) break;
+      }
+      if (result.length === 0) result.push("");
+      const joinedLen = result.join(" ").length;
+      const origLen = rawLines.join(" ").trim().length;
+      if (origLen > joinedLen + 2) {
+        const last = result[result.length - 1];
+        result[result.length - 1] = last.length > 3 ? last.slice(0, Math.max(1, maxChars - 1)) + "…" : last + "…";
+      }
+      return result;
+    }
+
+    function measureTextBox(lines, minW = 128, maxW = 268, padX = 30, padY = 20) {
+      const maxLen = lines.reduce((m, l) => Math.max(m, l.length), 0);
+      const w = Math.max(minW, Math.min(maxW, Math.round(maxLen * 7.25 + padX)));
+      const h = Math.max(40, lines.length * LINE_H + padY);
+      return { w, h };
+    }
+
+    function shiftBox(box, dx, dy) {
+      if (dx === 0 && dy === 0) return box;
+      for (const n of box.nodes) { n.x += dx; n.y += dy; }
+      for (const e of box.edges) {
+        for (const p of e.points) { p[0] += dx; p[1] += dy; }
+        if (e.labelPos) { e.labelPos[0] += dx; e.labelPos[1] += dy; }
+      }
+      for (const j of box.pendingJumps) { j.x += dx; j.y += dy; }
+      for (const r of box.pendingReturns) { r.x += dx; r.y += dy; }
+      box.minX += dx;
+      box.maxX += dx;
+      box.entryX += dx;
+      box.entryY += dy;
+      box.exitX += dx;
+      box.exitY += dy;
+      box.height += dy;
+      return box;
+    }
+
+    function mergeBoxes(...boxes) {
+      const out = {
+        nodes: [], edges: [], pendingJumps: [], pendingReturns: [],
+        minX: Infinity, maxX: -Infinity, height: 0,
+        entryX: 0, entryY: 0, exitX: 0, exitY: 0, hasExit: true
+      };
+      for (const b of boxes) {
+        if (!b) continue;
+        out.nodes.push(...b.nodes);
+        out.edges.push(...b.edges);
+        out.pendingJumps.push(...b.pendingJumps);
+        out.pendingReturns.push(...b.pendingReturns);
+        if (b.minX < out.minX) out.minX = b.minX;
+        if (b.maxX > out.maxX) out.maxX = b.maxX;
+        if (b.height > out.height) out.height = b.height;
+      }
+      if (!isFinite(out.minX)) { out.minX = -40; out.maxX = 40; }
+      return out;
+    }
+
+    function simplifyPoints(pts) {
+      const clean = [];
+      for (const p of pts) {
+        const x = Math.round(p[0] * 10) / 10;
+        const y = Math.round(p[1] * 10) / 10;
+        if (clean.length > 0 && clean[clean.length - 1][0] === x && clean[clean.length - 1][1] === y) continue;
+        clean.push([x, y]);
+      }
+      // Remove collinear middle points
+      const out = [];
+      for (let i = 0; i < clean.length; i++) {
+        if (i === 0 || i === clean.length - 1) { out.push(clean[i]); continue; }
+        const a = out[out.length - 1], b = clean[i], c = clean[i + 1];
+        if ((a[0] === b[0] && b[0] === c[0]) || (a[1] === b[1] && b[1] === c[1])) continue;
+        out.push(b);
+      }
+      return out;
+    }
+
+    function buildFlowchart(rootAst, scopeKey = "__all__", compactMode = false) {
+      let nodeSeq = 0;
+      let edgeSeq = 0;
+      const nextNodeId = () => `N${++nodeSeq}`;
+      const nextEdgeId = () => `E${++edgeSeq}`;
+
+      function makeEdge(fromId, toId, pts, label = "", style = "normal", labelPos = null) {
+        return { id: nextEdgeId(), from: fromId, to: toId, points: simplifyPoints(pts), label, style, labelPos };
+      }
+
+      function makeNodeBox(kind, text, rawCode, startLine, endLine, shape = null) {
+        const maxChars = kind === "decision" ? 20 : 28;
+        const lines = wrapText(text, maxChars, kind === "decision" ? 3 : 4);
+        let w, h;
+        if (kind === "decision") {
+          const maxLen = lines.reduce((m, l) => Math.max(m, l.length), 0);
+          const tw = Math.max(52, maxLen * 7.1);
+          const th = lines.length * LINE_H;
+          w = Math.max(158, Math.round(tw * 1.9 + 46));
+          h = Math.max(70, Math.round(th * 2.1 + 26));
+        } else if (kind === "io") {
+          const m = measureTextBox(lines, 144, 286, 56, 22);
+          w = m.w; h = m.h;
+        } else if (kind === "throw") {
+          const m = measureTextBox(lines, 144, 286, 50, 22);
+          w = m.w; h = m.h;
+        } else if (kind === "start" || kind === "end") {
+          const m = measureTextBox(lines, 114, 260, 44, 20);
+          w = m.w; h = m.h;
+        } else if (kind === "break" || kind === "continue") {
+          const m = measureTextBox(lines, 98, 154, 34, 14);
+          w = m.w; h = 36;
+        } else if (kind === "dot") {
+          w = 9; h = 9;
+        } else {
+          const m = measureTextBox(lines, 134, 274, 34, 22);
+          w = m.w; h = m.h;
+        }
+        const id = nextNodeId();
+        const node = {
+          id,
+          kind,
+          shape: shape || kind,
+          label: text,
+          lines,
+          rawCode: rawCode || text,
+          startLine: startLine || 0,
+          endLine: endLine || startLine || 0,
+          x: -w / 2,
+          y: 0,
+          w,
+          h,
+          cx: 0,
+          cy: h / 2
+        };
+        const box = {
+          nodes: [node],
+          edges: [],
+          pendingJumps: [],
+          pendingReturns: [],
+          minX: -w / 2,
+          maxX: w / 2,
+          height: h,
+          entryX: 0,
+          entryY: 0,
+          entryId: id,
+          exitX: 0,
+          exitY: h,
+          exitId: id,
+          hasExit: true
+        };
+        return { node, box };
+      }
+
+      function makeDotBox(y = 0) {
+        const id = nextNodeId();
+        const node = { id, kind: "dot", shape: "dot", label: "", lines: [], rawCode: "", startLine: 0, endLine: 0, x: -3.5, y: y - 3.5, w: 7, h: 7 };
+        return {
+          id,
+          box: {
+            nodes: [node], edges: [], pendingJumps: [], pendingReturns: [],
+            minX: -6, maxX: 6, height: y + 4,
+            entryX: 0, entryY: y, entryId: id,
+            exitX: 0, exitY: y, exitId: id, hasExit: true
+          }
+        };
+      }
+
+      function layoutBlock(stmts) {
+        const cleanStmts = compactMode ? compactAstBody(stmts) : stmts;
+        if (!cleanStmts || cleanStmts.length === 0) {
+          const d = makeDotBox(4);
+          return d.box;
+        }
+
+        let acc = null;
+        let dead = false;
+
+        for (const stmt of cleanStmts) {
+          const child = layoutStmt(stmt);
+          if (!child) continue;
+          if (!acc) {
+            acc = child;
+            dead = !child.hasExit;
+            continue;
+          }
+          const topY = acc.height + (dead ? 28 : GAP_Y);
+          shiftBox(child, 0, topY);
+          const merged = mergeBoxes(acc, child);
+          merged.entryX = acc.entryX;
+          merged.entryY = acc.entryY;
+          merged.entryId = acc.entryId;
+          merged.exitX = child.exitX;
+          merged.exitY = child.exitY;
+          merged.exitId = child.exitId;
+          merged.hasExit = child.hasExit;
+          merged.height = child.height;
+          if (!dead && acc.hasExit) {
+            merged.edges.push(makeEdge(acc.exitId, child.entryId, [[acc.exitX, acc.exitY], [child.entryX, child.entryY]]));
+          }
+          acc = merged;
+          dead = !child.hasExit;
+        }
+        return acc || makeDotBox(4).box;
+      }
+
+      function layoutStmt(stmt) {
+        if (!stmt) return null;
+
+        if (stmt.type === "process" || stmt.type === "io") {
+          return makeNodeBox(stmt.type, stmt.text, stmt.text, stmt.startLine, stmt.endLine).box;
+        }
+
+        if (stmt.type === "return" || stmt.type === "throw") {
+          const { node, box } = makeNodeBox(stmt.type, stmt.text, stmt.text, stmt.startLine, stmt.endLine);
+          box.hasExit = false;
+          box.pendingReturns.push({ kind: stmt.type, fromId: node.id, x: node.w / 2, y: node.h / 2 });
+          return box;
+        }
+
+        if (stmt.type === "break" || stmt.type === "continue") {
+          const { node, box } = makeNodeBox(stmt.type, stmt.text, stmt.text, stmt.startLine, stmt.endLine);
+          box.hasExit = false;
+          box.pendingJumps.push({ kind: stmt.type, fromId: node.id, x: stmt.type === "continue" ? -node.w / 2 : node.w / 2, y: node.h / 2 });
+          return box;
+        }
+
+        if (stmt.type === "if") {
+          return layoutIf(stmt);
+        }
+
+        if (stmt.type === "switch") {
+          const branches = stmt.cases.map(c => ({
+            cond: `${stmt.expr} == ${c.label}?`,
+            body: c.body,
+            startLine: c.startLine,
+            endLine: c.endLine
+          }));
+          if (branches.length === 0) return layoutBlock(stmt.defaultBody || []);
+          return layoutIf({
+            type: "if",
+            branches,
+            elseBody: stmt.defaultBody,
+            startLine: stmt.startLine,
+            endLine: stmt.endLine
+          });
+        }
+
+        if (stmt.type === "loop") {
+          return layoutLoop(stmt);
+        }
+
+        if (stmt.type === "dowhile") {
+          return layoutDoWhile(stmt);
+        }
+
+        if (stmt.type === "try") {
+          return layoutTry(stmt);
+        }
+
+        if (stmt.type === "function") {
+          return makeNodeBox("call", `def ${stmt.name}(${stmt.params})`, `${stmt.name}(${stmt.params})`, stmt.startLine, stmt.endLine).box;
+        }
+
+        return null;
+      }
+
+      function layoutIf(stmt) {
+        const branches = stmt.branches || [];
+        const hasElse = stmt.elseBody && stmt.elseBody.length > 0;
+
+        // CASE A: Single if (no elif, no else)
+        if (branches.length === 1 && !hasElse) {
+          const b = branches[0];
+          const dec = makeNodeBox("decision", b.cond, `if ${b.cond}`, b.startLine, b.endLine);
+          const bodyBox = layoutBlock(b.body);
+          shiftBox(bodyBox, 0, dec.node.h + GAP_Y);
+
+          const mergeY = bodyBox.height + 24;
+          const dot = makeDotBox(mergeY);
+          const bypassX = Math.max(dec.node.w / 2, bodyBox.maxX) + 34;
+
+          const out = mergeBoxes(dec.box, bodyBox, dot.box);
+          out.maxX = Math.max(out.maxX, bypassX + 8);
+          out.height = mergeY + 4;
+          out.entryX = 0; out.entryY = 0; out.entryId = dec.node.id;
+          out.exitX = 0; out.exitY = mergeY + 3.5; out.exitId = dot.id;
+          out.hasExit = true;
+
+          // Yes -> body
+          out.edges.push(makeEdge(dec.node.id, bodyBox.entryId, [[0, dec.node.h], [0, bodyBox.entryY]], "Yes", "yes", [18, dec.node.h + 15]));
+          // body -> merge
+          if (bodyBox.hasExit) {
+            out.edges.push(makeEdge(bodyBox.exitId, dot.id, [[bodyBox.exitX, bodyBox.exitY], [0, mergeY]]));
+          }
+          // No -> bypass right -> merge
+          out.edges.push(makeEdge(dec.node.id, dot.id, [
+            [dec.node.w / 2, dec.node.h / 2],
+            [bypassX, dec.node.h / 2],
+            [bypassX, mergeY],
+            [3.5, mergeY]
+          ], "No", "no", [dec.node.w / 2 + 18, dec.node.h / 2 - 8]));
+          return out;
+        }
+
+        // CASE B: Simple if / else (symmetrical 2-column layout)
+        if (branches.length === 1 && hasElse) {
+          const b = branches[0];
+          const dec = makeNodeBox("decision", b.cond, `if ${b.cond}`, b.startLine, b.endLine);
+          const yesBox = layoutBlock(b.body);
+          const noBox = layoutBlock(stmt.elseBody);
+
+          const halfGap = 24;
+          const bodyTop = dec.node.h + 26;
+          // Shift yesBox left so its right edge stays left of -halfGap
+          const yesShift = Math.min(-halfGap - yesBox.maxX, -(dec.node.w / 2 + 14));
+          const noShift = Math.max(halfGap - noBox.minX, (dec.node.w / 2 + 14));
+          shiftBox(yesBox, yesShift, bodyTop);
+          shiftBox(noBox, noShift, bodyTop);
+
+          const maxBottom = Math.max(yesBox.height, noBox.height);
+          const hasAnyExit = yesBox.hasExit || noBox.hasExit;
+          const mergeY = maxBottom + 28;
+          const out = mergeBoxes(dec.box, yesBox, noBox);
+          out.entryX = 0; out.entryY = 0; out.entryId = dec.node.id;
+
+          out.edges.push(makeEdge(dec.node.id, yesBox.entryId, [
+            [-dec.node.w / 2, dec.node.h / 2],
+            [yesBox.entryX, dec.node.h / 2],
+            [yesBox.entryX, yesBox.entryY]
+          ], "Yes", "yes", [(-dec.node.w / 2 + yesBox.entryX) / 2, dec.node.h / 2 - 8]));
+
+          out.edges.push(makeEdge(dec.node.id, noBox.entryId, [
+            [dec.node.w / 2, dec.node.h / 2],
+            [noBox.entryX, dec.node.h / 2],
+            [noBox.entryX, noBox.entryY]
+          ], "No", "no", [(dec.node.w / 2 + noBox.entryX) / 2, dec.node.h / 2 - 8]));
+
+          if (hasAnyExit) {
+            const dot = makeDotBox(mergeY);
+            out.nodes.push(...dot.box.nodes);
+            out.height = mergeY + 4;
+            out.exitX = 0; out.exitY = mergeY + 3.5; out.exitId = dot.id;
+            out.hasExit = true;
+
+            if (yesBox.hasExit) {
+              out.edges.push(makeEdge(yesBox.exitId, dot.id, [[yesBox.exitX, yesBox.exitY], [yesBox.exitX, mergeY], [-3.5, mergeY]]));
+            }
+            if (noBox.hasExit) {
+              out.edges.push(makeEdge(noBox.exitId, dot.id, [[noBox.exitX, noBox.exitY], [noBox.exitX, mergeY], [3.5, mergeY]]));
+            }
+          } else {
+            out.hasExit = false;
+            out.height = maxBottom;
+          }
+          return out;
+        }
+
+        // CASE C: Multi-branch if / elif / ... / else ladder (clean vertical spine + right collector bus)
+        let cursorY = 0;
+        let maxDiamondHalfW = 0;
+        const rows = branches.map(b => {
+          const dec = makeNodeBox("decision", b.cond, `if ${b.cond}`, b.startLine, b.endLine);
+          const bodyBox = layoutBlock(b.body);
+          if (dec.node.w / 2 > maxDiamondHalfW) maxDiamondHalfW = dec.node.w / 2;
+          return { dec, bodyBox };
+        });
+
+        // Compute horizontal shift for Yes branches so none overlap any diamond
+        let minBodyLeft = maxDiamondHalfW + 52;
+        const parts = [];
+        for (let i = 0; i < rows.length; i++) {
+          const { dec, bodyBox } = rows[i];
+          shiftBox(dec.box, 0, cursorY);
+          const bodyShiftX = minBodyLeft - bodyBox.minX;
+          shiftBox(bodyBox, bodyShiftX, cursorY + Math.max(0, (dec.node.h - 44) / 2));
+          parts.push(dec.box, bodyBox);
+          cursorY = Math.max(cursorY + dec.node.h, bodyBox.height) + 26;
+        }
+
+        let elseBox = null;
+        if (hasElse) {
+          elseBox = layoutBlock(stmt.elseBody);
+          shiftBox(elseBox, 0, cursorY);
+          parts.push(elseBox);
+          cursorY = elseBox.height + 28;
+        }
+
+        const out = mergeBoxes(...parts);
+        const busX = out.maxX + 32;
+        const anyYesExit = rows.some(r => r.bodyBox.hasExit);
+        const anyExit = anyYesExit || !hasElse || (elseBox && elseBox.hasExit);
+
+        out.entryX = 0; out.entryY = 0; out.entryId = rows[0].dec.node.id;
+
+        const mergeY = cursorY;
+        let dot = null;
+        if (anyExit) {
+          dot = makeDotBox(mergeY);
+          out.nodes.push(...dot.box.nodes);
+          out.exitX = 0; out.exitY = mergeY + 3.5; out.exitId = dot.id;
+          out.hasExit = true;
+          out.height = mergeY + 4;
+          if (anyYesExit) out.maxX = Math.max(out.maxX, busX + 8);
+        } else {
+          out.hasExit = false;
+        }
+
+        for (let i = 0; i < rows.length; i++) {
+          const { dec, bodyBox } = rows[i];
+          const decMidY = dec.node.y + dec.node.h / 2;
+          // Yes arrow -> branch box entry
+          out.edges.push(makeEdge(dec.node.id, bodyBox.entryId, [
+            [dec.node.x + dec.node.w, decMidY],
+            [bodyBox.entryX, decMidY],
+            [bodyBox.entryX, bodyBox.entryY]
+          ], "Yes", "yes", [dec.node.x + dec.node.w + 20, decMidY - 8]));
+
+          // Branch exit -> collector bus -> merge dot
+          if (bodyBox.hasExit && dot) {
+            const turnY = bodyBox.exitY + 14;
+            out.edges.push(makeEdge(bodyBox.exitId, dot.id, [
+              [bodyBox.exitX, bodyBox.exitY],
+              [bodyBox.exitX, turnY],
+              [busX, turnY],
+              [busX, mergeY],
+              [3.5, mergeY]
+            ]));
+          }
+
+          // No arrow -> next elif diamond / else / merge
+          const decBottomY = dec.node.y + dec.node.h;
+          if (i < rows.length - 1) {
+            const nextDec = rows[i + 1].dec.node;
+            out.edges.push(makeEdge(dec.node.id, nextDec.id, [
+              [0, decBottomY],
+              [0, nextDec.y]
+            ], "No", "no", [18, decBottomY + 14]));
+          } else if (elseBox) {
+            out.edges.push(makeEdge(dec.node.id, elseBox.entryId, [
+              [0, decBottomY],
+              [0, elseBox.entryY]
+            ], "No", "no", [18, decBottomY + 14]));
+            if (elseBox.hasExit && dot) {
+              out.edges.push(makeEdge(elseBox.exitId, dot.id, [
+                [elseBox.exitX, elseBox.exitY],
+                [0, mergeY - 3.5]
+              ]));
+            }
+          } else if (dot) {
+            out.edges.push(makeEdge(dec.node.id, dot.id, [
+              [0, decBottomY],
+              [0, mergeY - 3.5]
+            ], "No", "no", [18, decBottomY + 14]));
+          }
+        }
+        return out;
+      }
+
+      function layoutLoop(stmt) {
+        const dec = makeNodeBox("decision", stmt.cond, stmt.cond, stmt.startLine, stmt.endLine);
+        const bodyBox = layoutBlock(stmt.body);
+        const bodyTop = dec.node.h + GAP_Y;
+        shiftBox(bodyBox, 0, bodyTop);
+
+        const decMidY = dec.node.h / 2;
+        const backY = bodyBox.height + 18;
+        const exitY = backY + 22;
+
+        const leftChannel = Math.min(-dec.node.w / 2, bodyBox.minX) - CHANNEL_STEP;
+        const rightChannel = Math.max(dec.node.w / 2, bodyBox.maxX) + CHANNEL_STEP;
+        const dot = makeDotBox(exitY);
+
+        const out = mergeBoxes(dec.box, bodyBox, dot.box);
+        out.minX = Math.min(out.minX, leftChannel - 10);
+        out.maxX = Math.max(out.maxX, rightChannel + 10);
+        out.height = exitY + 4;
+        out.entryX = 0; out.entryY = 0; out.entryId = dec.node.id;
+        out.exitX = 0; out.exitY = exitY + 3.5; out.exitId = dot.id;
+        out.hasExit = true;
+
+        // Yes -> body
+        out.edges.push(makeEdge(dec.node.id, bodyBox.entryId, [[0, dec.node.h], [0, bodyBox.entryY]], "Yes", "yes", [18, dec.node.h + 15]));
+
+        // Body -> back-edge loop channel -> diamond left
+        if (bodyBox.hasExit) {
+          out.edges.push(makeEdge(bodyBox.exitId, dec.node.id, [
+            [bodyBox.exitX, bodyBox.exitY],
+            [bodyBox.exitX, backY],
+            [leftChannel, backY],
+            [leftChannel, decMidY],
+            [-dec.node.w / 2, decMidY]
+          ], "loop", "loop", [leftChannel - 2, (backY + decMidY) / 2]));
+        }
+
+        // No -> right exit channel -> dot
+        out.edges.push(makeEdge(dec.node.id, dot.id, [
+          [dec.node.w / 2, decMidY],
+          [rightChannel, decMidY],
+          [rightChannel, exitY],
+          [3.5, exitY]
+        ], "No", "no", [dec.node.w / 2 + 18, decMidY - 8]));
+
+        // Resolve break & continue jumps belonging to this loop
+        const remaining = [];
+        for (const j of out.pendingJumps) {
+          if (j.kind === "continue") {
+            out.edges.push(makeEdge(j.fromId, dec.node.id, [
+              [j.x, j.y],
+              [leftChannel, j.y],
+              [leftChannel, decMidY],
+              [-dec.node.w / 2, decMidY]
+            ], "", "loop"));
+          } else if (j.kind === "break") {
+            out.edges.push(makeEdge(j.fromId, dot.id, [
+              [j.x, j.y],
+              [rightChannel, j.y],
+              [rightChannel, exitY],
+              [3.5, exitY]
+            ], "", "break"));
+          } else {
+            remaining.push(j);
+          }
+        }
+        out.pendingJumps = remaining;
+        return out;
+      }
+
+      function layoutDoWhile(stmt) {
+        const entryDot = makeDotBox(4);
+        const bodyBox = layoutBlock(stmt.body);
+        shiftBox(bodyBox, 0, 26);
+
+        const dec = makeNodeBox("decision", stmt.cond, `while (${stmt.cond})`, stmt.startLine, stmt.endLine);
+        const decY = bodyBox.height + GAP_Y;
+        shiftBox(dec.box, 0, decY);
+        const decMidY = decY + dec.node.h / 2;
+
+        const leftChannel = Math.min(-dec.node.w / 2, bodyBox.minX) - CHANNEL_STEP;
+        const rightChannel = Math.max(dec.node.w / 2, bodyBox.maxX) + CHANNEL_STEP;
+        const exitY = decY + dec.node.h + 24;
+        const exitDot = makeDotBox(exitY);
+
+        const out = mergeBoxes(entryDot.box, bodyBox, dec.box, exitDot.box);
+        out.minX = Math.min(out.minX, leftChannel - 10);
+        out.maxX = Math.max(out.maxX, rightChannel + 10);
+        out.height = exitY + 4;
+        out.entryX = 0; out.entryY = 0.5; out.entryId = entryDot.id;
+        out.exitX = 0; out.exitY = exitY + 3.5; out.exitId = exitDot.id;
+        out.hasExit = true;
+
+        out.edges.push(makeEdge(entryDot.id, bodyBox.entryId, [[0, 7.5], [0, bodyBox.entryY]]));
+        if (bodyBox.hasExit) {
+          out.edges.push(makeEdge(bodyBox.exitId, dec.node.id, [[bodyBox.exitX, bodyBox.exitY], [0, decY]]));
+        }
+        // True -> loop back up left channel
+        out.edges.push(makeEdge(dec.node.id, entryDot.id, [
+          [-dec.node.w / 2, decMidY],
+          [leftChannel, decMidY],
+          [leftChannel, 4],
+          [-3.5, 4]
+        ], "Yes", "loop", [leftChannel - 2, (decMidY + 4) / 2]));
+        // False -> exit down
+        out.edges.push(makeEdge(dec.node.id, exitDot.id, [[0, decY + dec.node.h], [0, exitY - 3.5]], "No", "no", [18, decY + dec.node.h + 12]));
+
+        const remaining = [];
+        for (const j of out.pendingJumps) {
+          if (j.kind === "continue") {
+            out.edges.push(makeEdge(j.fromId, dec.node.id, [[j.x, j.y], [leftChannel, j.y], [leftChannel, decMidY], [-dec.node.w / 2, decMidY]], "", "loop"));
+          } else if (j.kind === "break") {
+            out.edges.push(makeEdge(j.fromId, exitDot.id, [[j.x, j.y], [rightChannel, j.y], [rightChannel, exitY], [3.5, exitY]], "", "break"));
+          } else remaining.push(j);
+        }
+        out.pendingJumps = remaining;
+        return out;
+      }
+
+      function layoutTry(stmt) {
+        const tryHeader = makeNodeBox("process", "try", "try", stmt.startLine, stmt.startLine);
+        const tryBox = layoutBlock(stmt.tryBody);
+        shiftBox(tryBox, 0, tryHeader.node.h + 22);
+
+        const parts = [tryHeader.box, tryBox];
+        const catchBoxes = [];
+        let maxCatchRight = Math.max(tryHeader.box.maxX, tryBox.maxX);
+
+        for (const c of stmt.catches || []) {
+          const ch = makeNodeBox("decision", c.label, c.label, c.startLine, c.endLine);
+          const cb = layoutBlock(c.body);
+          shiftBox(cb, 0, ch.node.h + 22);
+          const cMerged = mergeBoxes(ch.box, cb);
+          cMerged.entryId = ch.node.id; cMerged.entryX = 0; cMerged.entryY = 0;
+          cMerged.exitId = cb.exitId; cMerged.exitX = cb.exitX; cMerged.exitY = cb.exitY;
+          cMerged.hasExit = cb.hasExit;
+          cMerged.edges.push(makeEdge(ch.node.id, cb.entryId, [[0, ch.node.h], [0, cb.entryY]], "err", "error", [18, ch.node.h + 11]));
+
+          const shiftX = maxCatchRight + 48 - cMerged.minX;
+          shiftBox(cMerged, shiftX, 0);
+          maxCatchRight = cMerged.maxX;
+          catchBoxes.push(cMerged);
+          parts.push(cMerged);
+        }
+
+        const beforeFinY = Math.max(tryBox.height, ...catchBoxes.map(b => b.height)) + 28;
+        const mergeDot = makeDotBox(beforeFinY);
+        parts.push(mergeDot.box);
+
+        let finBox = null;
+        if (stmt.finallyBody && stmt.finallyBody.length > 0) {
+          finBox = layoutBlock(stmt.finallyBody);
+          shiftBox(finBox, 0, beforeFinY + 26);
+          parts.push(finBox);
+        }
+
+        const out = mergeBoxes(...parts);
+        out.entryX = 0; out.entryY = 0; out.entryId = tryHeader.node.id;
+        out.edges.push(makeEdge(tryHeader.node.id, tryBox.entryId, [[0, tryHeader.node.h], [0, tryBox.entryY]]));
+
+        for (const cb of catchBoxes) {
+          out.edges.push(makeEdge(tryHeader.node.id, cb.entryId, [
+            [tryHeader.node.w / 2, tryHeader.node.h / 2],
+            [cb.entryX, tryHeader.node.h / 2],
+            [cb.entryX, cb.entryY]
+          ], "error?", "error", [(tryHeader.node.w / 2 + cb.entryX) / 2, tryHeader.node.h / 2 - 8]));
+          if (cb.hasExit) {
+            out.edges.push(makeEdge(cb.exitId, mergeDot.id, [[cb.exitX, cb.exitY], [cb.exitX, beforeFinY], [3.5, beforeFinY]]));
+          }
+        }
+        if (tryBox.hasExit) {
+          out.edges.push(makeEdge(tryBox.exitId, mergeDot.id, [[tryBox.exitX, tryBox.exitY], [0, beforeFinY - 3.5]]));
+        }
+
+        if (finBox) {
+          out.edges.push(makeEdge(mergeDot.id, finBox.entryId, [[0, beforeFinY + 3.5], [0, finBox.entryY]], "finally", "normal", [28, beforeFinY + 15]));
+          out.exitX = finBox.exitX; out.exitY = finBox.exitY; out.exitId = finBox.exitId;
+          out.hasExit = finBox.hasExit;
+          out.height = finBox.height;
+        } else {
+          out.exitX = 0; out.exitY = beforeFinY + 3.5; out.exitId = mergeDot.id;
+          out.hasExit = tryBox.hasExit || catchBoxes.some(b => b.hasExit);
+          out.height = beforeFinY + 4;
+        }
+        return out;
+      }
+
+      // Build functions list + top-level statements
+      const functions = rootAst.body.filter(s => s.type === "function");
+      const topStmts = rootAst.body.filter(s => s.type !== "function");
+
+      function layoutRoutine(title, bodyStmts, startLine, endLine) {
+        const start = makeNodeBox("start", title, title, startLine, startLine);
+        const body = layoutBlock(bodyStmts);
+        shiftBox(body, 0, start.node.h + GAP_Y);
+
+        const hasReturns = body.pendingReturns.length > 0;
+        const end = makeNodeBox("end", "End", "End", endLine, endLine);
+        const endY = body.height + GAP_Y;
+        shiftBox(end.box, 0, endY);
+
+        const out = mergeBoxes(start.box, body, end.box);
+        out.edges.push(makeEdge(start.node.id, body.entryId, [[0, start.node.h], [0, body.entryY]]));
+        if (body.hasExit) {
+          out.edges.push(makeEdge(body.exitId, end.node.id, [[body.exitX, body.exitY], [0, endY]]));
+        }
+
+        // Route early return / throw cleanly down a dedicated right bus into End
+        if (hasReturns) {
+          const retBusX = out.maxX + 36;
+          out.maxX = Math.max(out.maxX, retBusX + 12);
+          for (const r of body.pendingReturns) {
+            out.edges.push(makeEdge(r.fromId, end.node.id, [
+              [r.x, r.y],
+              [retBusX, r.y],
+              [retBusX, endY + end.node.h / 2],
+              [end.node.w / 2, endY + end.node.h / 2]
+            ], "", r.kind === "throw" ? "error" : "return"));
+          }
+        }
+        out.pendingReturns = [];
+        out.height = endY + end.node.h;
+        return out;
+      }
+
+      const routines = [];
+      for (const fn of functions) {
+        if (scopeKey === "__all__" || scopeKey === fn.name) {
+          const label = fn.params ? `${fn.name}(${fn.params})` : fn.name.startsWith("class ") ? fn.name : `${fn.name}()`;
+          routines.push(layoutRoutine(`Start: ${label}`, fn.body, fn.startLine, fn.endLine));
+        }
+      }
+      if (topStmts.length > 0 && (scopeKey === "__all__" || scopeKey === "__main__")) {
+        routines.push(layoutRoutine("Start", topStmts, topStmts[0].startLine, topStmts[topStmts.length - 1].endLine));
+      }
+
+      if (routines.length === 0) {
+        return { nodes: [], edges: [], width: 320, height: 180, functions: [], hasTop: false };
+      }
+
+      // Arrange multiple routines cleanly side-by-side with spacing
+      let curX = 0;
+      const allNodes = [];
+      const allEdges = [];
+      let totalH = 0;
+      for (const r of routines) {
+        const shiftX = curX - r.minX;
+        shiftBox(r, shiftX, 0);
+        allNodes.push(...r.nodes);
+        allEdges.push(...r.edges);
+        curX = r.maxX + 64;
+        if (r.height > totalH) totalH = r.height;
+      }
+
+      const pad = 44;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const n of allNodes) {
+        if (n.x < minX) minX = n.x;
+        if (n.x + n.w > maxX) maxX = n.x + n.w;
+        if (n.y < minY) minY = n.y;
+        if (n.y + n.h > maxY) maxY = n.y + n.h;
+      }
+      for (const e of allEdges) {
+        for (const [px, py] of e.points) {
+          if (px < minX) minX = px;
+          if (px > maxX) maxX = px;
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+        }
+      }
+      const ox = pad - minX;
+      const oy = pad - minY;
+      for (const n of allNodes) { n.x += ox; n.y += oy; }
+      for (const e of allEdges) {
+        e.points = e.points.map(([x, y]) => [x + ox, y + oy]);
+        if (e.labelPos) e.labelPos = [e.labelPos[0] + ox, e.labelPos[1] + oy];
+      }
+
+      return {
+        nodes: allNodes,
+        edges: allEdges,
+        width: Math.max(260, Math.ceil(maxX - minX + pad * 2)),
+        height: Math.max(180, Math.ceil(maxY - minY + pad * 2)),
+        functions: functions.map(f => ({ name: f.name, params: f.params })),
+        hasTop: topStmts.length > 0
+      };
+    }
+
+    // =========================================================================
+    // 6. MERMAID EXPORTER
+    // =========================================================================
+    function generateMermaid(graph) {
+      if (!graph || graph.nodes.length === 0) return "flowchart TD\n    A([Empty])";
+      const lines = ["flowchart TD"];
+      const esc = (s) => String(s || "").replace(/"/g, "'").replace(/\n/g, " ").replace(/[<>{}]/g, " ").trim().slice(0, 60);
+
+      for (const n of graph.nodes) {
+        if (n.kind === "dot") {
+          lines.push(`    ${n.id}(( ))`);
+          continue;
+        }
+        const label = esc(n.label);
+        if (n.kind === "start" || n.kind === "end" || n.kind === "return" || n.kind === "break" || n.kind === "continue") {
+          lines.push(`    ${n.id}(["${label}"])`);
+        } else if (n.kind === "decision") {
+          lines.push(`    ${n.id}{"${label}"}`);
+        } else if (n.kind === "io") {
+          lines.push(`    ${n.id}[/"${label}"/]`);
+        } else if (n.kind === "throw") {
+          lines.push(`    ${n.id}{{"${label}"}}`);
+        } else {
+          lines.push(`    ${n.id}["${label}"]`);
+        }
+      }
+
+      for (const e of graph.edges) {
+        if (!e.from || !e.to) continue;
+        const lbl = e.label ? `|"${esc(e.label)}"|` : "";
+        const arrow = e.style === "error" ? "-.->" : "-->";
+        lines.push(`    ${e.from} ${arrow}${lbl} ${e.to}`);
+      }
+      return lines.join("\n");
+    }
+
+    // =========================================================================
+    // 7. THEME-AWARE VIVID SVG RENDERING & EXPORT
+    // =========================================================================
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    let _colorCtx = null;
+
+    function el(tag, attrs = {}, parent = null) {
+      const node = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v !== null && v !== undefined) node.setAttribute(k, String(v));
+      }
+      if (parent) parent.appendChild(node);
+      return node;
+    }
+
+    // Resolves any CSS color (hex, rgb, hsl, oklch, color-mix, named) to [r,g,b]
+    function resolveColorToRgb(colorStr) {
+      if (!colorStr) return null;
+      const s = String(colorStr).trim();
+      if (!s || s === "transparent" || s === "none") return null;
+      if (s.startsWith("#")) {
+        const h = s.slice(1);
+        if (h.length === 3) return [parseInt(h[0]+h[0],16), parseInt(h[1]+h[1],16), parseInt(h[2]+h[2],16)];
+        if (h.length >= 6) return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+      }
+      const rgbMatch = s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
+      if (rgbMatch) return [Math.round(+rgbMatch[1]), Math.round(+rgbMatch[2]), Math.round(+rgbMatch[3])];
+      try {
+        if (!_colorCtx) {
+          const cv = document.createElement("canvas");
+          cv.width = 1; cv.height = 1;
+          _colorCtx = cv.getContext("2d", { willReadFrequently: true });
+        }
+        _colorCtx.clearRect(0, 0, 1, 1);
+        _colorCtx.fillStyle = "rgba(0,0,0,0)";
+        _colorCtx.fillStyle = s;
+        _colorCtx.fillRect(0, 0, 1, 1);
+        const d = _colorCtx.getImageData(0, 0, 1, 1).data;
+        if (d[3] === 0) return null;
+        return [d[0], d[1], d[2]];
+      } catch {
+        return null;
+      }
+    }
+
+    function rgbToCss(rgb) {
+      return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+    }
+
+    function mixColors(a, pctA, b) {
+      const ca = resolveColorToRgb(a);
+      const cb = resolveColorToRgb(b);
+      if (!ca && !cb) return "#1f2937";
+      if (!ca) return rgbToCss(cb);
+      if (!cb) return rgbToCss(ca);
+      const t = pctA / 100;
+      return rgbToCss([
+        Math.round(ca[0] * t + cb[0] * (1 - t)),
+        Math.round(ca[1] * t + cb[1] * (1 - t)),
+        Math.round(ca[2] * t + cb[2] * (1 - t))
+      ]);
+    }
+
+    function colorLuminance(colorStr, fallback = 0.1) {
+      const rgb = resolveColorToRgb(colorStr);
+      if (!rgb) return fallback;
+      const toLin = (v) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      };
+      return 0.2126 * toLin(rgb[0]) + 0.7152 * toLin(rgb[1]) + 0.0722 * toLin(rgb[2]);
+    }
+
+    function isHostLightTheme() {
+      const cs = getComputedStyle(document.documentElement);
+      const bg = cs.getPropertyValue("--content").trim() || cs.getPropertyValue("--background").trim();
+      if (bg) return colorLuminance(bg, 0.1) > 0.45;
+      return document.documentElement.classList.contains("light");
+    }
+
+    function readPalette(modeOverride = null) {
+      const mode = modeOverride || (typeof state !== "undefined" ? state.paletteMode : "vivid") || "vivid";
+      const hostLight = isHostLightTheme();
+      const useLight = mode === "print" ? true : (mode === "vivid" ? hostLight : hostLight);
+
+      if (mode === "vivid" || mode === "print") {
+        if (useLight) {
+          return {
+            mode,
+            isLight: true,
+            canvasBg: mode === "print" ? "#ffffff" : "#f1f5f9",
+            labelBg: "#ffffff",
+            dotFill: "#334155",
+            dotHalo: mode === "print" ? "#ffffff" : "#f1f5f9",
+            shadowColor: "rgba(15, 23, 42, 0.14)",
+            nodes: {
+              start:    { fill: "#dbeafe", stroke: "#2563eb", text: "#1e3a8a", sw: 2.2 },
+              end:      { fill: "#dbeafe", stroke: "#2563eb", text: "#1e3a8a", sw: 2.2 },
+              process:  { fill: "#ffffff", stroke: "#475569", text: "#0f172a", sw: 1.9 },
+              decision: { fill: "#fef3c7", stroke: "#b45309", text: "#78350f", sw: 2.2 },
+              io:       { fill: "#cffafe", stroke: "#0e7490", text: "#164e63", sw: 2.1 },
+              return:   { fill: "#d1fae5", stroke: "#059669", text: "#064e3b", sw: 2.2 },
+              throw:    { fill: "#ffe4e6", stroke: "#e11d48", text: "#881337", sw: 2.2 },
+              break:    { fill: "#ffedd5", stroke: "#ea580c", text: "#7c2d12", sw: 2.0 },
+              continue: { fill: "#ffedd5", stroke: "#ea580c", text: "#7c2d12", sw: 2.0 },
+              call:     { fill: "#e0f2fe", stroke: "#0284c7", text: "#0c4a6e", sw: 2.0 }
+            },
+            edges: {
+              normal: "#475569",
+              yes:    "#059669",
+              no:     "#dc2626",
+              loop:   "#2563eb",
+              error:  "#e11d48",
+              break:  "#ea580c",
+              return: "#16a34a"
+            },
+            edgeLabelBg: {
+              normal: "#f1f5f9",
+              yes:    "#dcfce7",
+              no:     "#fee2e2",
+              loop:   "#dbeafe",
+              error:  "#ffe4e6",
+              break:  "#ffedd5",
+              return: "#dcfce7"
+            }
+          };
+        }
+
+        // Rich, crisp Vivid Dark palette (zero purple on dark, high WCAG contrast)
+        return {
+          mode,
+          isLight: false,
+          canvasBg: "#0d1320",
+          labelBg: "#111827",
+          dotFill: "#94a3b8",
+          dotHalo: "#0d1320",
+          shadowColor: "rgba(0, 0, 0, 0.48)",
+          nodes: {
+            start:    { fill: "#173c73", stroke: "#60a5fa", text: "#eff6ff", sw: 2.2 },
+            end:      { fill: "#173c73", stroke: "#60a5fa", text: "#eff6ff", sw: 2.2 },
+            process:  { fill: "#1e293b", stroke: "#64748b", text: "#f1f5f9", sw: 1.9 },
+            decision: { fill: "#5c3406", stroke: "#fbbf24", text: "#fef3c7", sw: 2.2 },
+            io:       { fill: "#0c4a5e", stroke: "#22d3ee", text: "#ecfeff", sw: 2.1 },
+            return:   { fill: "#0e4f32", stroke: "#34d399", text: "#ecfdf5", sw: 2.2 },
+            throw:    { fill: "#611724", stroke: "#fb7185", text: "#ffe4e6", sw: 2.2 },
+            break:    { fill: "#5c260a", stroke: "#fb923c", text: "#ffedd5", sw: 2.0 },
+            continue: { fill: "#5c260a", stroke: "#fb923c", text: "#ffedd5", sw: 2.0 },
+            call:     { fill: "#123e5e", stroke: "#38bdf8", text: "#e0f2fe", sw: 2.0 }
+          },
+          edges: {
+            normal: "#94a3b8",
+            yes:    "#34d399",
+            no:     "#f87171",
+            loop:   "#60a5fa",
+            error:  "#fb7185",
+            break:  "#fb923c",
+            return: "#4ade80"
+          },
+          edgeLabelBg: {
+            normal: "#1e293b",
+            yes:    "#0c3b28",
+            no:     "#4a161b",
+            loop:   "#132c52",
+            error:  "#4a1320",
+            break:  "#4a200a",
+            return: "#0c3b28"
+          }
+        };
+      }
+
+      // Boosted Theme Mode (derives from host CSS semantic tokens with stronger 34-40% tints)
+      const cs = getComputedStyle(document.documentElement);
+      const get = (name, fallback) => {
+        const raw = cs.getPropertyValue(name).trim() || fallback;
+        const rgb = resolveColorToRgb(raw);
+        return rgb ? rgbToCss(rgb) : fallback;
+      };
+      const content = get("--content", hostLight ? "#f8fafc" : "#14171d");
+      const card = get("--card", hostLight ? "#ffffff" : "#1b1f27");
+      const border = get("--border", hostLight ? "#94a3b8" : "#64748b");
+      const fg = get("--foreground", hostLight ? "#0f172a" : "#f1f5f9");
+      const muted = get("--muted-foreground", hostLight ? "#475569" : "#94a3b8");
+      const primary = get("--primary", hostLight ? "#2563eb" : "#60a5fa");
+      const accent = get("--accent", hostLight ? "#0891b2" : "#22d3ee");
+      const success = get("--success", hostLight ? "#059669" : "#34d399");
+      const warning = get("--warning", hostLight ? "#d97706" : "#fbbf24");
+      const error = get("--error", hostLight ? "#e11d48" : "#fb7185");
+      const c1 = get("--chart-1", primary);
+      const c2 = get("--chart-2", accent);
+      const tint = hostLight ? 24 : 36;
+      const lblTint = hostLight ? 18 : 30;
+      const procBorder = mixColors(fg, hostLight ? 35 : 40, border);
+      const noEdge = mixColors(error, 65, muted);
+
+      return {
+        mode: "theme",
+        isLight: hostLight,
+        canvasBg: content,
+        labelBg: card,
+        dotFill: mixColors(fg, 55, muted),
+        dotHalo: content,
+        shadowColor: hostLight ? "rgba(15, 23, 42, 0.12)" : "rgba(0, 0, 0, 0.4)",
+        nodes: {
+          start:    { fill: mixColors(primary, tint, card), stroke: primary, text: fg, sw: 2.2 },
+          end:      { fill: mixColors(primary, tint, card), stroke: primary, text: fg, sw: 2.2 },
+          process:  { fill: mixColors(c1, hostLight ? 8 : 14, card), stroke: procBorder, text: fg, sw: 1.9 },
+          decision: { fill: mixColors(warning, tint, card), stroke: warning, text: fg, sw: 2.2 },
+          io:       { fill: mixColors(c2, tint, card), stroke: c2, text: fg, sw: 2.1 },
+          return:   { fill: mixColors(success, tint, card), stroke: success, text: fg, sw: 2.2 },
+          throw:    { fill: mixColors(error, tint, card), stroke: error, text: fg, sw: 2.2 },
+          break:    { fill: mixColors(warning, tint - 4, card), stroke: warning, text: fg, sw: 2.0 },
+          continue: { fill: mixColors(warning, tint - 4, card), stroke: warning, text: fg, sw: 2.0 },
+          call:     { fill: mixColors(c1, tint, card), stroke: c1, text: fg, sw: 2.0 }
+        },
+        edges: {
+          normal: mixColors(fg, 52, muted),
+          yes:    success,
+          no:     noEdge,
+          loop:   primary,
+          error:  error,
+          break:  warning,
+          return: success
+        },
+        edgeLabelBg: {
+          normal: mixColors(muted, lblTint, content),
+          yes:    mixColors(success, lblTint, content),
+          no:     mixColors(noEdge, lblTint, content),
+          loop:   mixColors(primary, lblTint, content),
+          error:  mixColors(error, lblTint, content),
+          break:  mixColors(warning, lblTint, content),
+          return: mixColors(success, lblTint, content)
+        }
+      };
+    }
+
+    function syncLegendCssVars(p) {
+      const root = document.documentElement.style;
+      root.setProperty("--legend-start-bg", p.nodes.start.fill);
+      root.setProperty("--legend-start-bd", p.nodes.start.stroke);
+      root.setProperty("--legend-proc-bg",  p.nodes.process.fill);
+      root.setProperty("--legend-proc-bd",  p.nodes.process.stroke);
+      root.setProperty("--legend-dec-bg",   p.nodes.decision.fill);
+      root.setProperty("--legend-dec-bd",   p.nodes.decision.stroke);
+      root.setProperty("--legend-io-bg",    p.nodes.io.fill);
+      root.setProperty("--legend-io-bd",    p.nodes.io.stroke);
+      root.setProperty("--legend-ret-bg",   p.nodes.return.fill);
+      root.setProperty("--legend-ret-bd",   p.nodes.return.stroke);
+      root.setProperty("--legend-err-bg",   p.nodes.throw.fill);
+      root.setProperty("--legend-err-bd",   p.nodes.throw.stroke);
+      root.setProperty("--legend-brk-bg",   p.nodes.break.fill);
+      root.setProperty("--legend-brk-bd",   p.nodes.break.stroke);
+      root.setProperty("--legend-yes-edge", p.edges.yes);
+      root.setProperty("--legend-no-edge",  p.edges.no);
+      root.setProperty("--legend-loop-edge", p.edges.loop);
+      root.setProperty("--empty-title", p.isLight ? "#0f172a" : "#f1f5f9");
+      root.setProperty("--empty-sub", p.isLight ? "#475569" : "#94a3b8");
+      if (canvasStage) canvasStage.style.background = p.canvasBg;
+    }
+
+    function roundedOrthoPath(points, radius = 9) {
+      if (!points || points.length < 2) return "";
+      if (points.length === 2) {
+        return `M ${points[0][0]} ${points[0][1]} L ${points[1][0]} ${points[1][1]}`;
+      }
+      let d = `M ${points[0][0]} ${points[0][1]}`;
+      for (let i = 1; i < points.length - 1; i++) {
+        const p0 = points[i - 1], p1 = points[i], p2 = points[i + 1];
+        const dx1 = p1[0] - p0[0], dy1 = p1[1] - p0[1];
+        const dx2 = p2[0] - p1[0], dy2 = p2[1] - p1[1];
+        const len1 = Math.hypot(dx1, dy1), len2 = Math.hypot(dx2, dy2);
+        const r = Math.min(radius, len1 / 2, len2 / 2);
+        if (r < 1) {
+          d += ` L ${p1[0]} ${p1[1]}`;
+          continue;
+        }
+        const ax = p1[0] - (dx1 / len1) * r;
+        const ay = p1[1] - (dy1 / len1) * r;
+        const bx = p1[0] + (dx2 / len2) * r;
+        const by = p1[1] + (dy2 / len2) * r;
+        d += ` L ${ax} ${ay} Q ${p1[0]} ${p1[1]} ${bx} ${by}`;
+      }
+      const last = points[points.length - 1];
+      d += ` L ${last[0]} ${last[1]}`;
+      return d;
+    }
+
+    function nodeStyleFor(kind, p) {
+      return p.nodes[kind] || p.nodes.process;
+    }
+
+    function edgeColorFor(style, p) {
+      return p.edges[style] || p.edges.normal;
+    }
+
+    function populateDefs(defs, p) {
+      defs.innerHTML = "";
+      const markerTypes = ["normal", "yes", "no", "loop", "error", "break", "return"];
+      for (const t of markerTypes) {
+        const mk = el("marker", {
+          id: `arr-${t}`,
+          viewBox: "0 0 10 10",
+          refX: "8.8",
+          refY: "5",
+          markerWidth: "7.5",
+          markerHeight: "7.5",
+          orient: "auto-start-reverse"
+        }, defs);
+        el("path", { d: "M 0 1 L 10 5 L 0 9 z", fill: p.edges[t] }, mk);
+      }
+
+      // Soft node elevation shadow (renders cleanly in browsers and SVG/PNG exports)
+      const flt = el("filter", { id: "nodeShadow", x: "-12%", y: "-12%", width: "124%", height: "136%" }, defs);
+      el("feDropShadow", {
+        dx: "0",
+        dy: p.isLight ? "2" : "3",
+        stdDeviation: p.isLight ? "2.8" : "3.8",
+        "flood-color": p.shadowColor
+      }, flt);
+    }
+
+    function renderGraphInto(targetGroup, graph, p, opts = {}) {
+      targetGroup.innerHTML = "";
+      const forExport = !!opts.forExport;
+      const edgesLayer = el("g", { class: "edges-layer" }, targetGroup);
+      const nodesLayer = el("g", { class: "nodes-layer" }, targetGroup);
+
+      const nodeMap = new Map(graph.nodes.map(n => [n.id, n]));
+
+      for (const e of graph.edges) {
+        const g = el("g", { class: "flow-edge", "data-edge-id": e.id, "data-from": e.from, "data-to": e.to }, edgesLayer);
+        const key = ["yes","no","loop","error","break","return"].includes(e.style) ? e.style : "normal";
+        const col = edgeColorFor(key, p);
+        const isDashed = key === "error" || key === "break";
+        const isDotTarget = nodeMap.get(e.to)?.kind === "dot";
+
+        el("path", {
+          d: roundedOrthoPath(e.points, 9),
+          fill: "none",
+          stroke: col,
+          "stroke-width": (key === "loop" || key === "yes") ? "2.15" : "1.95",
+          "stroke-dasharray": isDashed ? "6 4" : null,
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+          "marker-end": isDotTarget ? null : `url(#arr-${key})`
+        }, g);
+
+        if (e.label && e.labelPos) {
+          const [lx, ly] = e.labelPos;
+          const lw = Math.max(32, e.label.length * 7.8 + 14);
+          el("rect", {
+            x: lx - lw / 2,
+            y: ly - 10,
+            width: lw,
+            height: 20,
+            rx: 10,
+            fill: p.edgeLabelBg[key] || p.labelBg,
+            stroke: col,
+            "stroke-width": "1.35"
+          }, g);
+          const tx = el("text", {
+            x: lx,
+            y: ly,
+            "text-anchor": "middle",
+            "dominant-baseline": "central",
+            fill: col,
+            "font-size": "12",
+            "font-weight": "700",
+            "font-family": "ui-sans-serif, system-ui, -apple-system, sans-serif"
+          }, g);
+          tx.textContent = e.label;
+        }
+      }
+
+      for (const n of graph.nodes) {
+        if (n.kind === "dot") {
+          el("circle", {
+            cx: n.x + n.w / 2,
+            cy: n.y + n.h / 2,
+            r: 4.5,
+            fill: p.dotFill,
+            stroke: p.dotHalo,
+            "stroke-width": "1.6",
+            "data-dot-id": n.id
+          }, nodesLayer);
+          continue;
+        }
+
+        const st = nodeStyleFor(n.kind, p);
+        const g = el("g", { class: "flow-node", "data-node-id": n.id, filter: "url(#nodeShadow)" }, nodesLayer);
+
+        if (n.kind === "start" || n.kind === "end" || n.kind === "break" || n.kind === "continue") {
+          el("rect", {
+            class: "node-shape",
+            x: n.x, y: n.y, width: n.w, height: n.h,
+            rx: n.h / 2, ry: n.h / 2,
+            fill: st.fill, stroke: st.stroke, "stroke-width": st.sw
+          }, g);
+        } else if (n.kind === "decision") {
+          const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+          const pts = `${cx},${n.y} ${n.x + n.w},${cy} ${cx},${n.y + n.h} ${n.x},${cy}`;
+          el("polygon", {
+            class: "node-shape",
+            points: pts,
+            fill: st.fill, stroke: st.stroke, "stroke-width": st.sw,
+            "stroke-linejoin": "round"
+          }, g);
+        } else if (n.kind === "io") {
+          const sk = 14;
+          const pts = `${n.x + sk},${n.y} ${n.x + n.w},${n.y} ${n.x + n.w - sk},${n.y + n.h} ${n.x},${n.y + n.h}`;
+          el("polygon", {
+            class: "node-shape",
+            points: pts,
+            fill: st.fill, stroke: st.stroke, "stroke-width": st.sw,
+            "stroke-linejoin": "round"
+          }, g);
+        } else if (n.kind === "throw") {
+          const cut = 14;
+          const pts = `${n.x + cut},${n.y} ${n.x + n.w - cut},${n.y} ${n.x + n.w},${n.y + n.h / 2} ${n.x + n.w - cut},${n.y + n.h} ${n.x + cut},${n.y + n.h} ${n.x},${n.y + n.h / 2}`;
+          el("polygon", {
+            class: "node-shape",
+            points: pts,
+            fill: st.fill, stroke: st.stroke, "stroke-width": st.sw,
+            "stroke-linejoin": "round"
+          }, g);
+        } else if (n.kind === "call") {
+          el("rect", {
+            class: "node-shape",
+            x: n.x, y: n.y, width: n.w, height: n.h, rx: 8,
+            fill: st.fill, stroke: st.stroke, "stroke-width": st.sw
+          }, g);
+          el("line", { x1: n.x + 9, y1: n.y, x2: n.x + 9, y2: n.y + n.h, stroke: st.stroke, "stroke-width": 1.6 }, g);
+          el("line", { x1: n.x + n.w - 9, y1: n.y, x2: n.x + n.w - 9, y2: n.y + n.h, stroke: st.stroke, "stroke-width": 1.6 }, g);
+        } else {
+          el("rect", {
+            class: "node-shape",
+            x: n.x, y: n.y, width: n.w, height: n.h, rx: 9,
+            fill: st.fill, stroke: st.stroke, "stroke-width": st.sw
+          }, g);
+        }
+
+        const midY = n.y + n.h / 2;
+        const firstLineY = midY - ((n.lines.length - 1) * LINE_H) / 2;
+        const textEl = el("text", {
+          "text-anchor": "middle",
+          "dominant-baseline": "central",
+          fill: st.text,
+          "font-size": String(FONT_SIZE),
+          "font-weight": (n.kind === "start" || n.kind === "end" || n.kind === "decision") ? "600" : "500",
+          "font-family": (n.kind === "start" || n.kind === "end")
+            ? "ui-sans-serif, system-ui, -apple-system, sans-serif"
+            : "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+        }, g);
+
+        n.lines.forEach((ln, idx) => {
+          const ts = el("tspan", { x: n.x + n.w / 2, y: firstLineY + idx * LINE_H, "dominant-baseline": "central" }, textEl);
+          ts.textContent = ln;
+        });
+
+        if (!forExport) {
+          g.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            selectNode(n.id, true);
+          });
+        }
+      }
+    }
+
+    function buildStandaloneSvgString(graph) {
+      const p = readPalette(state.paletteMode);
+      const svg = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("xmlns", SVG_NS);
+      svg.setAttribute("width", String(graph.width));
+      svg.setAttribute("height", String(graph.height));
+      svg.setAttribute("viewBox", `0 0 ${graph.width} ${graph.height}`);
+      el("rect", { x: 0, y: 0, width: graph.width, height: graph.height, fill: p.canvasBg }, svg);
+      const defs = el("defs", {}, svg);
+      populateDefs(defs, p);
+      const grp = el("g", {}, svg);
+      renderGraphInto(grp, graph, p, { forExport: true });
+      return new XMLSerializer().serializeToString(svg);
+    }
+
+    // =========================================================================
+    // 8. INTERACTIVE APPLICATION STATE & UI WIRING
+    // =========================================================================
+    const state = {
+      langMode: "auto",
+      detectedLang: "python",
+      paletteMode: "vivid",
+      scopeKey: "__all__",
+      compact: false,
+      graph: null,
+      selectedNodeId: null,
+      traceActive: false,
+      traceHistory: [],
+      traceCurrentId: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const codeInput = $("codeInput");
+    const lineGutter = $("lineGutter");
+    const highlightLayer = $("highlightLayer");
+    const flowSvg = $("flowSvg");
+    const svgDefs = $("svgDefs");
+    const viewportGroup = $("viewportGroup");
+    const canvasStage = $("canvasStage");
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.add("hidden"), 2000);
+    }
+
+    function fitToViewport() {
+      if (!state.graph || state.graph.nodes.length === 0) {
+        flowSvg.removeAttribute("viewBox");
+        viewportGroup.removeAttribute("transform");
+        return;
+      }
+      const rect = canvasStage.getBoundingClientRect();
+      const gw = state.graph.width;
+      const gh = state.graph.height;
+      viewportGroup.removeAttribute("transform");
+      if (rect.width < 40 || rect.height < 40) {
+        flowSvg.setAttribute("viewBox", `0 0 ${gw} ${gh}`);
+        return;
+      }
+      const pad = 20;
+      const availW = Math.max(40, rect.width - pad * 2);
+      const availH = Math.max(40, rect.height - pad * 2);
+      // Scale down to fit completely inside the pane; never blow up tiny charts past 1.05x
+      const scale = Math.min(1.05, availW / gw, availH / gh);
+      const vbW = rect.width / scale;
+      const vbH = rect.height / scale;
+      const vbX = (gw - vbW) / 2;
+      const vbY = (gh - vbH) / 2;
+      flowSvg.setAttribute("viewBox", `${vbX} ${vbY} ${vbW} ${vbH}`);
+    }
+
+    function centerOnNode() {
+      // Diagram stays locked in full auto-fit view without panning or scrolling
+    }
+
+    function renderEditorChrome() {
+      const lines = codeInput.value.replace(/\r\n/g, "\n").split("\n");
+      const activeNode = state.selectedNodeId && state.graph ? state.graph.nodes.find(n => n.id === state.selectedNodeId) : null;
+      const traceNode = state.traceActive && state.traceCurrentId && state.graph ? state.graph.nodes.find(n => n.id === state.traceCurrentId) : null;
+
+      const isIn = (ln, node) => node && node.startLine > 0 && ln >= node.startLine && ln <= (node.endLine || node.startLine);
+
+      let gutterHtml = "";
+      let hlHtml = "";
+      for (let i = 1; i <= lines.length; i++) {
+        const isAct = isIn(i, activeNode);
+        const isTr = isIn(i, traceNode);
+        const gCls = isTr ? "editor-gutter-line trace-line" : isAct ? "editor-gutter-line active-line" : "editor-gutter-line";
+        const hCls = isTr ? "editor-hl-row is-trace" : isAct ? "editor-hl-row is-active" : "editor-hl-row";
+        gutterHtml += `<div class="${gCls}" data-line="${i}">${i}</div>`;
+        hlHtml += `<div class="${hCls}"></div>`;
+      }
+      lineGutter.innerHTML = gutterHtml;
+      highlightLayer.innerHTML = hlHtml;
+      syncEditorScroll();
+    }
+
+    function syncEditorScroll() {
+      lineGutter.scrollTop = codeInput.scrollTop;
+      highlightLayer.scrollTop = codeInput.scrollTop;
+    }
+
+    function scrollEditorToLine(lineNo) {
+      if (!lineNo || lineNo < 1) return;
+      const targetTop = Math.max(0, (lineNo - 4) * 21);
+      codeInput.scrollTop = targetTop;
+      syncEditorScroll();
+    }
+
+    function updateVisualHighlights() {
+      const nodeEls = viewportGroup.querySelectorAll(".flow-node");
+      const edgeEls = viewportGroup.querySelectorAll(".flow-edge");
+      const activeId = state.selectedNodeId;
+      const traceId = state.traceActive ? state.traceCurrentId : null;
+      const visitedSet = new Set(state.traceActive ? state.traceHistory : []);
+      const lastEdgeSet = new Set();
+      const visitedEdgeSet = new Set();
+
+      if (state.traceActive && state.traceHistory.length >= 2 && state.graph) {
+        for (let i = 0; i < state.traceHistory.length - 1; i++) {
+          const fromId = state.traceHistory[i];
+          const toId = state.traceHistory[i + 1];
+          const match = resolveOutgoingTargets(fromId).find(t => t.id === toId);
+          if (match && match.edgeIds) {
+            match.edgeIds.forEach(eid => {
+              visitedEdgeSet.add(eid);
+              if (i === state.traceHistory.length - 2) lastEdgeSet.add(eid);
+            });
+          }
+        }
+      }
+
+      nodeEls.forEach(el => {
+        const id = el.getAttribute("data-node-id");
+        el.classList.toggle("is-selected", id === activeId && id !== traceId);
+        el.classList.toggle("is-trace", id === traceId);
+        el.classList.toggle("is-dimmed", !!(state.traceActive && traceId && id !== traceId && !visitedSet.has(id)));
+      });
+
+      edgeEls.forEach(el => {
+        const eid = el.getAttribute("data-edge-id");
+        const isLastTrace = state.traceActive && lastEdgeSet.has(eid);
+        const isVisited = state.traceActive && visitedEdgeSet.has(eid);
+        el.classList.toggle("is-trace", !!isLastTrace);
+        el.classList.toggle("is-dimmed", !!(state.traceActive && traceId && !isLastTrace && !isVisited));
+      });
+
+      renderEditorChrome();
+    }
+
+    function selectNode(nodeId, scrollCode = false) {
+      state.selectedNodeId = nodeId;
+      updateVisualHighlights();
+      const insp = $("nodeInspector");
+      if (!nodeId || !state.graph) {
+        insp.classList.add("hidden");
+        return;
+      }
+      const n = state.graph.nodes.find(x => x.id === nodeId);
+      if (!n || n.kind === "dot") {
+        insp.classList.add("hidden");
+        return;
+      }
+      const outEdges = state.graph.edges.filter(e => e.from === n.id);
+      $("inspKind").textContent = n.kind === "io" ? "Input / Output" : n.kind;
+      $("inspLines").textContent = n.startLine > 0 ? (n.endLine && n.endLine !== n.startLine ? `L${n.startLine}–${n.endLine}` : `L${n.startLine}`) : "";
+      $("inspCode").textContent = n.rawCode || n.label;
+      $("inspMeta").innerHTML = `<span>${outEdges.length} outgoing edge${outEdges.length === 1 ? "" : "s"}</span><span class="font-mono">${n.id}</span>`;
+      insp.classList.remove("hidden");
+
+      if (scrollCode && n.startLine > 0) scrollEditorToLine(n.startLine);
+    }
+
+    function findNodeForLine(lineNo) {
+      if (!state.graph) return null;
+      // Exact smallest-span match
+      let best = null;
+      for (const n of state.graph.nodes) {
+        if (n.kind === "dot" || n.kind === "start" || n.kind === "end" || n.startLine <= 0) continue;
+        const end = n.endLine || n.startLine;
+        if (lineNo >= n.startLine && lineNo <= end) {
+          const span = end - n.startLine;
+          if (!best || span < best.span) best = { node: n, span };
+        }
+      }
+      return best ? best.node : null;
+    }
+
+    function renderFuncStrip() {
+      const strip = $("funcStrip");
+      const pills = $("funcPills");
+      if (!state.graph || state.graph.functions.length === 0 || (state.graph.functions.length === 1 && !state.graph.hasTop)) {
+        strip.classList.add("hidden");
+        return;
+      }
+      strip.classList.remove("hidden");
+      pills.innerHTML = "";
+      const items = [{ key: "__all__", label: "All" }];
+      for (const f of state.graph.functions) items.push({ key: f.name, label: f.name });
+      if (state.graph.hasTop) items.push({ key: "__main__", label: "Top-level" });
+
+      for (const it of items) {
+        const active = state.scopeKey === it.key;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = it.label;
+        btn.className = active
+          ? "px-2 py-0.5 rounded-full font-medium bg-[var(--primary)] text-[var(--primary-foreground)]"
+          : "px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]";
+        btn.addEventListener("click", () => {
+          state.scopeKey = it.key;
+          rebuildFlowchart(true);
+        });
+        pills.appendChild(btn);
+      }
+    }
+
+    function rebuildFlowchart(shouldFit = false) {
+      const code = codeInput.value;
+      const p = readPalette();
+      syncLegendCssVars(p);
+      populateDefs(svgDefs, p);
+
+      if (!code.trim()) {
+        state.graph = null;
+        state.selectedNodeId = null;
+        viewportGroup.innerHTML = "";
+        $("nodeInspector").classList.add("hidden");
+        $("emptyState").classList.remove("hidden");
+        $("detectedLangBadge").textContent = state.langMode === "auto" ? "Auto" : langDisplayName(state.langMode);
+        $("statNodes").textContent = "0 nodes";
+        $("statBranches").textContent = "0 branches";
+        $("statComplexity").textContent = "M = 1";
+        $("parseStatus").textContent = "Paste code";
+        $("parseStatus").className = "truncate text-[var(--muted-foreground)]";
+        renderEditorChrome();
+        renderFuncStrip();
+        return;
+      }
+
+      try {
+        const lang = state.langMode === "auto" ? detectLanguage(code) : state.langMode;
+        state.detectedLang = lang;
+        $("detectedLangBadge").textContent = langDisplayName(lang);
+
+        const ast = lang === "python" ? parsePython(code) : parseBraceLanguage(code);
+
+        // Reset scope if removed
+        const fnNames = ast.body.filter(s => s.type === "function").map(f => f.name);
+        if (state.scopeKey !== "__all__" && state.scopeKey !== "__main__" && !fnNames.includes(state.scopeKey)) {
+          state.scopeKey = "__all__";
+        }
+
+        const graph = buildFlowchart(ast, state.scopeKey, state.compact);
+        state.graph = graph;
+        state.selectedNodeId = null;
+        $("nodeInspector").classList.add("hidden");
+
+        $("emptyState").classList.toggle("hidden", graph.nodes.length > 0);
+        renderGraphInto(viewportGroup, graph, p);
+        renderFuncStrip();
+
+        const realNodes = graph.nodes.filter(n => n.kind !== "dot");
+        const decisions = realNodes.filter(n => n.kind === "decision").length;
+        $("statNodes").textContent = `${realNodes.length} node${realNodes.length === 1 ? "" : "s"}`;
+        $("statBranches").textContent = `${decisions} branch${decisions === 1 ? "" : "es"}`;
+        $("statComplexity").textContent = `M = ${decisions + 1}`;
+        $("parseStatus").textContent = "Synced";
+        $("parseStatus").className = "truncate text-[var(--success)] font-medium";
+
+        if (state.traceActive) resetTrace();
+        renderEditorChrome();
+        fitToViewport();
+        requestAnimationFrame(() => fitToViewport());
+      } catch (err) {
+        console.error(err);
+        $("parseStatus").textContent = "Syntax issue";
+        $("parseStatus").className = "truncate text-[var(--error)] font-medium";
+      }
+    }
+
+    // ---- Step-by-Step Interactive Trace Mode ----
+    function resolveOutgoingTargets(nodeId) {
+      if (!state.graph) return [];
+      const visitedDots = new Set();
+      const targets = [];
+
+      const walk = (id, inheritedLabel, inheritedStyle, edgeIds) => {
+        const outs = state.graph.edges.filter(e => e.from === id);
+        for (const e of outs) {
+          const target = state.graph.nodes.find(n => n.id === e.to);
+          if (!target) continue;
+          const lbl = e.label || inheritedLabel || "";
+          const st = e.style || inheritedStyle || "normal";
+          const nextEdges = [...edgeIds, e.id];
+          if (target.kind === "dot") {
+            if (!visitedDots.has(target.id)) {
+              visitedDots.add(target.id);
+              walk(target.id, lbl, st, nextEdges);
+            }
+          } else {
+            targets.push({ id: target.id, label: lbl, style: st, node: target, edgeIds: nextEdges });
+          }
+        }
+      };
+      walk(nodeId, "", "normal", []);
+      return targets;
+    }
+
+    function resetTrace() {
+      if (!state.graph) return;
+      const startNode = state.graph.nodes.find(n => n.kind === "start") || state.graph.nodes.find(n => n.kind !== "dot");
+      if (!startNode) return;
+      state.traceHistory = [startNode.id];
+      state.traceCurrentId = startNode.id;
+      updateTraceUI();
+      centerOnNode(startNode.id);
+    }
+
+    function stepToNode(id) {
+      state.traceHistory.push(id);
+      state.traceCurrentId = id;
+      updateTraceUI();
+      centerOnNode(id);
+      const n = state.graph.nodes.find(x => x.id === id);
+      if (n && n.startLine > 0) scrollEditorToLine(n.startLine);
+    }
+
+    function updateTraceUI() {
+      updateVisualHighlights();
+      const btnsWrap = $("traceDecisionBtns");
+      const nextBtn = $("traceNextBtn");
+      const status = $("traceStatusText");
+      btnsWrap.innerHTML = "";
+
+      if (!state.traceCurrentId || !state.graph) return;
+      const cur = state.graph.nodes.find(n => n.id === state.traceCurrentId);
+      const outs = resolveOutgoingTargets(state.traceCurrentId);
+
+      status.textContent = `Step ${state.traceHistory.length}: ${cur.kind === "start" ? cur.label : cur.label.slice(0, 34)}`;
+
+      if (outs.length > 1) {
+        nextBtn.classList.add("hidden");
+        btnsWrap.classList.remove("hidden");
+        btnsWrap.classList.add("flex");
+        outs.forEach(o => {
+          const b = document.createElement("button");
+          b.type = "button";
+          const lbl = o.label ? `Follow ${o.label}` : `→ ${o.node.label.slice(0, 14)}`;
+          b.textContent = lbl;
+          const accent = o.style === "yes" ? "var(--success)" : o.style === "error" ? "var(--error)" : "var(--primary)";
+          b.className = "px-2.5 py-1 rounded font-medium text-[var(--foreground)] border transition hover:opacity-85";
+          b.style.borderColor = accent;
+          b.style.background = `color-mix(in srgb, ${accent} 16%, transparent)`;
+          b.addEventListener("click", () => stepToNode(o.id));
+          btnsWrap.appendChild(b);
+        });
+      } else {
+        btnsWrap.classList.add("hidden");
+        btnsWrap.classList.remove("flex");
+        nextBtn.classList.remove("hidden");
+        nextBtn.disabled = outs.length === 0;
+        nextBtn.style.opacity = outs.length === 0 ? "0.45" : "1";
+        if (outs.length === 0) status.textContent = `Done (${state.traceHistory.length} steps)`;
+      }
+      $("traceBackBtn").disabled = state.traceHistory.length <= 1;
+      $("traceBackBtn").style.opacity = state.traceHistory.length <= 1 ? "0.45" : "1";
+    }
+
+    // ---- Event Listeners ----
+    let debounceTimer = null;
+    codeInput.addEventListener("input", () => {
+      renderEditorChrome();
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => rebuildFlowchart(false), 200);
+    });
+
+    codeInput.addEventListener("scroll", syncEditorScroll);
+
+    // Tab inserts 2 spaces inside editor
+    codeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const s = codeInput.selectionStart, end = codeInput.selectionEnd;
+        codeInput.value = codeInput.value.slice(0, s) + "  " + codeInput.value.slice(end);
+        codeInput.selectionStart = codeInput.selectionEnd = s + 2;
+        codeInput.dispatchEvent(new Event("input"));
+      }
+    });
+
+    // Clicking a line in editor highlights matching flowchart node
+    codeInput.addEventListener("click", () => {
+      const lineNo = codeInput.value.slice(0, codeInput.selectionStart).split("\n").length;
+      const n = findNodeForLine(lineNo);
+      if (n) selectNode(n.id, false);
+    });
+
+    lineGutter.addEventListener("click", (e) => {
+      const target = e.target.closest("[data-line]");
+      if (!target) return;
+      const n = findNodeForLine(parseInt(target.getAttribute("data-line"), 10));
+      if (n) {
+        selectNode(n.id, false);
+        centerOnNode(n.id);
+      }
+    });
+
+    $("langSelect").addEventListener("change", (e) => {
+      state.langMode = e.target.value;
+      rebuildFlowchart(true);
+    });
+
+    $("paletteSelect").addEventListener("change", (e) => {
+      state.paletteMode = e.target.value;
+      const p = readPalette(state.paletteMode);
+      syncLegendCssVars(p);
+      populateDefs(svgDefs, p);
+      if (state.graph) {
+        renderGraphInto(viewportGroup, state.graph, p);
+        updateVisualHighlights();
+      }
+      showToast(state.paletteMode === "print" ? "Print Light palette active" : state.paletteMode === "theme" ? "Theme palette active" : "Vivid palette active");
+    });
+
+    $("groupToggleBtn").addEventListener("click", () => {
+      state.compact = !state.compact;
+      const btn = $("groupToggleBtn");
+      btn.style.borderColor = state.compact ? "var(--primary)" : "";
+      btn.style.color = state.compact ? "var(--foreground)" : "";
+      btn.style.background = state.compact ? "color-mix(in srgb, var(--primary) 16%, transparent)" : "";
+      rebuildFlowchart(true);
+    });
+
+    $("runBtn").addEventListener("click", () => rebuildFlowchart(true));
+    $("clearBtn").addEventListener("click", () => {
+      codeInput.value = "";
+      rebuildFlowchart(false);
+    });
+
+    $("traceToggleBtn").addEventListener("click", () => {
+      state.traceActive = !state.traceActive;
+      $("traceBar").classList.toggle("hidden", !state.traceActive);
+      const btn = $("traceToggleBtn");
+      btn.style.borderColor = state.traceActive ? "var(--success)" : "";
+      btn.style.background = state.traceActive ? "color-mix(in srgb, var(--success) 16%, transparent)" : "";
+      if (state.traceActive) {
+        if (!state.graph) rebuildFlowchart(true);
+        resetTrace();
+      } else {
+        state.traceHistory = [];
+        state.traceCurrentId = null;
+        updateVisualHighlights();
+      }
+    });
+
+    $("traceResetBtn").addEventListener("click", resetTrace);
+    $("traceBackBtn").addEventListener("click", () => {
+      if (state.traceHistory.length <= 1) return;
+      state.traceHistory.pop();
+      state.traceCurrentId = state.traceHistory[state.traceHistory.length - 1];
+      updateTraceUI();
+      centerOnNode(state.traceCurrentId);
+    });
+    $("traceNextBtn").addEventListener("click", () => {
+      const outs = resolveOutgoingTargets(state.traceCurrentId);
+      if (outs.length === 1) stepToNode(outs[0].id);
+    });
+
+    $("inspCloseBtn").addEventListener("click", () => selectNode(null));
+    $("legendToggleBtn").addEventListener("click", () => $("legendPanel").classList.toggle("hidden"));
+
+    canvasStage.addEventListener("click", (e) => {
+      if (!e.target.closest(".flow-node") && !e.target.closest(".popover-menu")) {
+        selectNode(null);
+      }
+    });
+
+    // Export dropdown
+    const exportBtn = $("exportBtn");
+    const exportMenu = $("exportMenu");
+    exportBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      exportMenu.classList.toggle("hidden");
+    });
+    document.addEventListener("click", () => exportMenu.classList.add("hidden"));
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    $("expSvgBtn").addEventListener("click", () => {
+      if (!state.graph) return;
+      const svgStr = buildStandaloneSvgString(state.graph);
+      downloadBlob(new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" }), "flowchart.svg");
+      showToast("Downloaded flowchart.svg");
+    });
+
+    $("expPngBtn").addEventListener("click", () => {
+      if (!state.graph) return;
+      const svgStr = buildStandaloneSvgString(state.graph);
+      const img = new Image();
+      const url = URL.createObjectURL(new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" }));
+      img.onload = () => {
+        const scale = 2;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.ceil(state.graph.width * scale);
+        canvas.height = Math.ceil(state.graph.height * scale);
+        const ctx = canvas.getContext("2d");
+        ctx.scale(scale, scale);
+        ctx.drawImage(img, 0, 0);
+        URL.revokeObjectURL(url);
+        canvas.toBlob((blob) => {
+          if (blob) {
+            downloadBlob(blob, "flowchart.png");
+            showToast("Downloaded flowchart.png (2×)");
+          }
+        }, "image/png");
+      };
+      img.src = url;
+    });
+
+    $("expMermaidBtn").addEventListener("click", () => {
+      if (!state.graph) return;
+      $("mermaidOutput").textContent = generateMermaid(state.graph);
+      $("mermaidModal").classList.remove("hidden");
+    });
+    $("mermaidCloseBtn").addEventListener("click", () => $("mermaidModal").classList.add("hidden"));
+    $("mermaidModal").addEventListener("click", (e) => {
+      if (e.target.id === "mermaidModal") $("mermaidModal").classList.add("hidden");
+    });
+    $("mermaidCopyBtn").addEventListener("click", async () => {
+      const txt = $("mermaidOutput").textContent;
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast("Mermaid code copied!");
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = txt;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showToast("Mermaid code copied!");
+      }
+    });
+
+    // Mobile tab switcher
+    const tabCode = $("tabCodeBtn");
+    const tabChart = $("tabChartBtn");
+    const editorPane = $("editorPane");
+    const chartPane = $("chartPane");
+
+    tabCode.addEventListener("click", () => {
+      editorPane.classList.remove("pane-hidden-mobile");
+      chartPane.classList.add("pane-hidden-mobile");
+      tabCode.classList.add("border-[var(--primary)]", "text-[var(--foreground)]");
+      tabCode.classList.remove("border-transparent", "text-[var(--muted-foreground)]");
+      tabChart.classList.remove("border-[var(--primary)]", "text-[var(--foreground)]");
+      tabChart.classList.add("border-transparent", "text-[var(--muted-foreground)]");
+    });
+
+    tabChart.addEventListener("click", () => {
+      chartPane.classList.remove("pane-hidden-mobile");
+      editorPane.classList.add("pane-hidden-mobile");
+      tabChart.classList.add("border-[var(--primary)]", "text-[var(--foreground)]");
+      tabChart.classList.remove("border-transparent", "text-[var(--muted-foreground)]");
+      tabCode.classList.remove("border-[var(--primary)]", "text-[var(--foreground)]");
+      tabCode.classList.add("border-transparent", "text-[var(--muted-foreground)]");
+      requestAnimationFrame(() => fitToViewport(false));
+    });
+
+    // Pane Resizer (Desktop)
+    const resizer = $("resizer");
+    let resizing = false;
+    resizer.addEventListener("pointerdown", (e) => {
+      resizing = true;
+      resizer.classList.add("is-resizing");
+      resizer.setPointerCapture(e.pointerId);
+    });
+    resizer.addEventListener("pointermove", (e) => {
+      if (!resizing) return;
+      const pct = Math.max(24, Math.min(64, (e.clientX / window.innerWidth) * 100));
+      editorPane.style.width = `${pct}%`;
+    });
+    const endResize = () => {
+      resizing = false;
+      resizer.classList.remove("is-resizing");
+    };
+    resizer.addEventListener("pointerup", endResize);
+    resizer.addEventListener("pointercancel", endResize);
+
+    // Live theme switch support
+    window.addEventListener("themechange", () => {
+      if (state.graph) {
+        const p = readPalette();
+        syncLegendCssVars(p);
+        populateDefs(svgDefs, p);
+        renderGraphInto(viewportGroup, state.graph, p);
+        updateVisualHighlights();
+      }
+    });
+
+    // Keep the full flowchart auto-fitted whenever the pane or window changes size
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(() => {
+        if (state.graph) fitToViewport();
+      }).observe(canvasStage);
+    }
+    window.addEventListener("resize", () => {
+      if (state.graph) fitToViewport();
+    });
+
+    // Initialize empty so users immediately see the paste-code prompt
+    codeInput.value = "";
+    rebuildFlowchart(false);
+  })();
+  </script>
+</body>
+</html>

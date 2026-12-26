@@ -1,0 +1,11 @@
+.git/
+.gitignore
+.env*
+.firebaserc
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+README.md

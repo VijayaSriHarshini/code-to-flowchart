@@ -1,0 +1,12 @@
+{
+  "name": "code-to-flowchart",
+  "version": "1.0.0",
+  "description": "Interactive multi-language code-to-flowchart visualizer with auto-fit SVG layout, step-by-step trace mode, and SVG/PNG/Mermaid export.",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
