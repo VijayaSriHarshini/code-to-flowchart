@@ -2,7 +2,7 @@
 
 An interactive, single-page web application that turns source code into clean, high-contrast control-flow diagrams automatically.
 
-**Live App:** https://code-to-flowchart-495995506120.asia-southeast1.run.app
+**Live App:** https://flow-visualizer.cloud.run
 
 ## Features
 
